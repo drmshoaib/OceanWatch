@@ -12,6 +12,7 @@ add_executable(oceanwatchai_tests
     AnalysisConfigTests.cpp
     AnalysisEventTests.cpp
     CsvLoaderTests.cpp
+    EventDetectorTests.cpp
     FeatureExtractorTests.cpp
     GeoJsonWriterTests.cpp
     GeospatialUtilsTests.cpp
