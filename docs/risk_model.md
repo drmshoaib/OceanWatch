@@ -1,13 +1,13 @@
 # Risk Model
 
-OceanWatchAI uses a deterministic rule-based risk model. The model is designed for explainability and triage, not for making enforcement conclusions.
+OceanWatchAI uses a deterministic, explainable rule-based risk model. The score is designed for analyst triage and prioritisation. It is not legal proof of illegal fishing or enforcement-grade classification.
 
 ## Inputs
 
 The scorer consumes `TrackFeatures` generated from AIS vessel tracks:
 
-- distance and duration
-- mean and maximum speed
+- total distance and duration
+- mean and maximum reported speed
 - fraction of low-speed points
 - fraction of high-turning segments
 - mean turning angle
@@ -16,7 +16,20 @@ The scorer consumes `TrackFeatures` generated from AIS vessel tracks:
 - loitering score
 - suspicious manoeuvre score
 
-The route-anomaly component can use either the built-in manoeuvre proxy or an optional fleet-baseline anomaly score.
+The route-anomaly component currently uses the deterministic suspicious manoeuvre proxy in the CLI workflow. Library support for z-score and median absolute deviation baselines exists for future fleet-baseline workflows.
+
+## Configurable Model
+
+Risk scoring is configured through `AnalysisConfig` and `configs/default_config.json`.
+
+Configurable values include:
+
+- component weights: loitering, AIS gap, low speed, turning, and route anomaly
+- AIS gap thresholds and scaling factors
+- elevated-component explanation threshold
+- risk-band upper bounds
+
+Weights must be non-negative and sum to `1.0`. Risk-band thresholds must be strictly increasing.
 
 ## Component Scores
 
@@ -30,14 +43,12 @@ All component scores are normalized to `0-100`.
 
 `AIS_gap`
 
-The AIS gap component is the maximum of:
+The AIS gap component uses the maximum of a duration score and a count score:
 
 ```text
-100 * clamp((max_time_gap_hours - 2) / 10)
-100 * clamp(number_of_ais_gaps / 3)
+100 * clamp((max_time_gap_hours - ais_gap_threshold_hours) / max_gap_scale_hours)
+100 * clamp(number_of_ais_gaps / gap_count_scale)
 ```
-
-Gaps start contributing after `2` hours. The duration component reaches `100` at a `12` hour gap.
 
 `low_speed`
 
@@ -45,7 +56,7 @@ Gaps start contributing after `2` hours. The duration component reaches `100` at
 100 * fraction_low_speed
 ```
 
-Low speed is defined as reported AIS speed in the inclusive range `[1, 5]` knots.
+Low speed is defined by the configurable feature-extraction range. The default range is `[1, 5]` knots.
 
 `turning`
 
@@ -53,37 +64,31 @@ Low speed is defined as reported AIS speed in the inclusive range `[1, 5]` knots
 100 * fraction_high_turning
 ```
 
-High turning is defined as a heading change greater than `45` degrees.
+High turning is defined by the configurable feature-extraction threshold. The default threshold is greater than `45` degrees.
 
 `route_anomaly`
 
-Default proxy:
+Default CLI proxy:
 
 ```text
 100 * suspicious_manoeuvre_score
 ```
 
-Optional anomaly integration:
-
-```text
-anomaly_score
-```
-
-The optional path uses `StatisticalAnomalyDetector` output. It is useful when a fleet baseline is available.
-
 ## Weighted Total
 
+The weighted total uses the configured weights:
+
 ```text
-0.30 * loitering
-+ 0.25 * AIS_gap
-+ 0.15 * low_speed
-+ 0.20 * turning
-+ 0.10 * route_anomaly
+loitering_weight * loitering
++ ais_gap_weight * AIS_gap
++ low_speed_weight * low_speed
++ turning_weight * turning
++ route_anomaly_weight * route_anomaly
 ```
 
 The result is clamped to `0-100`.
 
-## Risk Bands
+## Default Risk Bands
 
 ```text
 Low       score < 25
@@ -92,16 +97,12 @@ High      50 <= score < 75
 Critical  score >= 75
 ```
 
+These thresholds are configurable through `risk_bands`.
+
 ## Explanations
 
-The scorer emits human-readable explanations when rules are triggered. Examples:
-
-- AIS gap exceeded `6` hours
-- vessel displayed slow repeated turning behaviour
-- many points were in the `1-5` knot low-speed band
-- frequent heading changes above `45` degrees
-- route anomaly proxy or fleet-baseline anomaly score was elevated
+The scorer emits human-readable explanations when risk components are elevated. Examples include severe AIS gaps, slow repeated turning behaviour, low-speed activity, frequent heading changes, and elevated route-anomaly proxy scores.
 
 ## Interpretation
 
-Risk scores should be treated as triage indicators. A high score means the track deserves review; it does not prove illegal fishing. AIS-only analysis is especially vulnerable to missing context, spoofing, benign operational patterns, weather effects, and data gaps.
+Risk scores should be treated as triage indicators. A high score means the track deserves review. AIS-only analysis can be affected by missing context, spoofing, benign operational patterns, weather effects, and data gaps.

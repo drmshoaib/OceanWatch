@@ -6,9 +6,9 @@
 ![Catch2](https://img.shields.io/badge/tests-Catch2-2E7D32)
 ![License: MIT](https://img.shields.io/badge/license-MIT-blue)
 
-OceanWatchAI is a C++20 maritime intelligence prototype that analyses AIS vessel trajectory data and produces explainable suspicious-behaviour risk reports relevant to illegal fishing detection.
+OceanWatchAI is a C++20 maritime intelligence MVP engine that analyses AIS vessel trajectory data and produces explainable suspicious-behaviour risk reports relevant to illegal fishing detection.
 
-The project focuses on transparent data engineering and deterministic scoring rather than black-box prediction. It ingests AIS CSV files, groups records into vessel tracks, computes movement features, evaluates rule-based risk indicators, optionally checks proximity to simple protected-area definitions, and writes CSV, Markdown, optional JSON, and optional GeoJSON outputs suitable for review, backend integration, or map visualisation.
+The project focuses on transparent data engineering and deterministic scoring rather than black-box prediction. It ingests AIS CSV files, groups records into vessel tracks, computes configurable movement features, evaluates configurable rule-based risk indicators, optionally checks proximity to simple protected-area definitions, and writes CSV, Markdown, JSON, and GeoJSON outputs suitable for review, backend integration, or map visualisation.
 
 ## Why This Matters
 
@@ -19,15 +19,23 @@ This project is intentionally scoped to AIS trajectory data. It does not process
 ## Project Highlights
 
 - Modern C++20 codebase with CMake and Visual Studio support
-- Robust AIS CSV loading with row-level warnings
+- AIS CSV ingestion with structured row-level warnings and `--fail-on-warnings`
 - Vessel-track grouping and timestamp ordering
 - Haversine distance, heading-change, elapsed-time, speed consistency, and acceleration utilities
-- Feature extraction for low-speed behaviour, turning, AIS gaps, duration, and distance
-- Transparent rule-based risk scoring with component explanations
+- Configurable feature extraction for low-speed behaviour, turning, AIS gaps, duration, and distance
+- Configurable deterministic risk scoring with component explanations and risk bands
 - Lightweight z-score and median absolute deviation anomaly detection
 - Simple circular protected-area proximity analysis
-- CSV, GitHub-friendly Markdown, optional structured JSON, and optional GeoJSON track output
+- Run metadata, run IDs, config hashes, and provenance fields
+- CSV, GitHub-friendly Markdown, structured JSON, and GeoJSON track output
+- Stable CLI flags for backend/API orchestration
 - Catch2 unit tests covering parser, geospatial, feature, risk, anomaly, protected-area, and report logic
+
+## MVP Engine Status
+
+Phase 1 hardening is complete. OceanWatchAI is now a hardened CLI analysis engine that can be called from scripts, jobs, or a future backend service. It is suitable as the analysis core behind a FastAPI service or dashboard workflow, but it is not yet a full web application, live AIS service, or analyst UI.
+
+Current engine capabilities include AIS CSV ingestion, configurable feature extraction, configurable deterministic risk scoring, circular protected-area proximity, structured warnings, run metadata and provenance, and CSV, Markdown, JSON, and GeoJSON outputs.
 
 ## Visual Overview
 
@@ -36,13 +44,15 @@ This project is intentionally scoped to AIS trajectory data. It does not process
 ```mermaid
 flowchart LR
     A["AIS trajectory CSV"] --> B["Validate schema"]
-    B --> C["Skip malformed rows with warnings"]
+    B --> C["Structured warnings"]
     C --> D["Group by vessel_id"]
     D --> E["Sort by timestamp"]
-    E --> F["Compute track features"]
-    F --> G["Score suspicious behaviour"]
+    E --> F["Configurable features"]
+    F --> G["Configurable risk scoring"]
     G --> H["Write CSV report"]
     G --> I["Write Markdown report"]
+    G --> J["Write JSON report"]
+    G --> K["Write GeoJSON tracks"]
 ```
 
 ### Data Model
@@ -250,8 +260,10 @@ C++ is a good fit for this prototype because maritime trajectory analysis can be
 ## Documentation
 
 - [System architecture](docs/system_architecture.md)
+- [Phase 1 engine hardening](docs/phase_1_engine_hardening.md)
 - [Configuration](docs/configuration.md)
 - [CLI reference](docs/cli_reference.md)
+- [Warnings and errors](docs/warnings_and_errors.md)
 - [JSON output](docs/json_output.md)
 - [GeoJSON output](docs/geojson_output.md)
 - [Geospatial methods](docs/geospatial_methods.md)
@@ -293,6 +305,12 @@ The command writes:
 
 - `reports/risk_report.csv`
 - `reports/risk_report.md`
+
+Preferred full Phase 1 command:
+
+```powershell
+OceanWatchAI --ais data/sample/sample_ais.csv --protected-areas data/sample/protected_areas.csv --config configs/default_config.json --run-id demo-run-001 --csv-output reports/risk_report.csv --markdown-output reports/risk_report.md --json-output reports/risk_report.json --geojson-output reports/tracks.geojson
+```
 
 To run with the checked-in default JSON configuration:
 

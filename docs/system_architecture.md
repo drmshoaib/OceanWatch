@@ -1,58 +1,64 @@
 # System Architecture
 
-OceanWatchAI is structured as a small C++20 analysis pipeline. The design keeps ingestion, feature engineering, scoring, protected-area proximity, anomaly detection, and reporting in separate modules so that each part can be tested and replaced independently.
+OceanWatchAI is a C++20 CLI analysis engine built from small, testable modules. Phase 1 hardening keeps ingestion, validation, feature extraction, scoring, protected-area proximity, metadata, and report writing separated so the engine can be called from scripts now and from a backend/API later.
 
-## High-Level Flow
+## Current Pipeline
 
 ```mermaid
 flowchart LR
-    A["AIS CSV"] --> B["AisCsvLoader"]
-    B --> C["VesselTrack objects"]
-    C --> D["FeatureExtractor"]
-    D --> E["RiskScoringEngine"]
-    D -. optional fleet baseline .-> F["StatisticalAnomalyDetector"]
-    F -. optional route-anomaly score .-> E
-    G["Protected Areas CSV"] --> H["ProtectedAreaProximityAnalyzer"]
-    C --> H
-    E --> I["ReportWriter"]
-    H --> I
-    I --> J["CSV report"]
-    I --> K["Markdown report"]
+    A["AIS CSV"] --> B["Structured validation and warnings"]
+    B --> C["Vessel tracks"]
+    C --> D["Configurable feature extraction"]
+    D --> E["Configurable risk scoring"]
+    E --> F["Protected-area proximity"]
+    F --> G["Run metadata and provenance"]
+    G --> H["CSV output"]
+    G --> I["Markdown output"]
+    G --> J["JSON output"]
+    G --> K["GeoJSON output"]
 ```
 
 ## Modules
 
 `AisCsvLoader`
 
-Loads AIS rows from CSV, validates required columns, skips malformed data rows with warnings, groups valid points by `vessel_id`, and returns timestamp-ordered `VesselTrack` objects.
+Loads AIS rows from CSV, validates required columns, records structured recoverable warnings, skips malformed data rows, groups valid points by `vessel_id`, and returns timestamp-ordered `VesselTrack` objects.
 
 `VesselTrack`
 
-Owns ordered `AISPoint` records for a single vessel. Later analysis modules consume tracks rather than raw CSV rows.
+Owns ordered `AISPoint` records for one vessel. Analysis modules consume tracks rather than raw CSV rows.
 
-`GeospatialUtils`
+`AnalysisConfig`
 
-Provides Haversine distance, angular difference, timestamp difference, speed consistency, acceleration, and turning-angle utilities.
+Loads and validates the active configuration. Missing JSON values fall back to the built-in defaults, which match `configs/default_config.json`.
 
 `FeatureExtractor`
 
-Converts a `VesselTrack` into deterministic `TrackFeatures`, including distance, duration, speed summaries, turning behaviour, AIS gaps, and loitering signals.
+Converts each `VesselTrack` into deterministic `TrackFeatures`, including distance, duration, speed summaries, turning behaviour, AIS gaps, loitering score, and suspicious manoeuvre score. Thresholds and scoring weights are configurable.
 
 `RiskScoringEngine`
 
-Combines feature values into component scores and an explainable `0-100` risk score. The model is rule-based and deterministic.
-
-`StatisticalAnomalyDetector`
-
-Compares one vessel against a fleet baseline using either z-score or robust median absolute deviation. The resulting anomaly score can optionally feed the route-anomaly component. The command-line workflow currently uses the default route-anomaly proxy unless a future CLI option supplies a statistical baseline mode.
+Combines feature values into component scores, an explainable `0-100` risk score, and a risk band. Weights and band thresholds are configurable.
 
 `ProtectedAreaProximityAnalyzer`
 
-Checks points and tracks against simple circular protected areas. It estimates time inside and near protected areas and generates proximity explanations.
+Checks tracks against simple circular protected areas. It estimates time inside and near protected areas and generates proximity explanations. Full polygon boundaries are deferred.
 
-`ReportWriter`
+`RunMetadata`
 
-Writes compact CSV output and GitHub-friendly Markdown reports.
+Captures run ID, generated timestamp, software version, command-line arguments, input paths, config hash, row counts, warning counts, vessel counts, and protected-area counts.
+
+`ReportWriter`, `JsonReportWriter`, and `GeoJsonWriter`
+
+Write CSV, Markdown, structured JSON, and GeoJSON vessel-track outputs. JSON is intended for backend/API and dashboard integration. GeoJSON is intended for map visualisation.
+
+`StatisticalAnomalyDetector`
+
+Provides z-score and median absolute deviation helpers for fleet-baseline anomaly scoring. The current CLI engine uses the deterministic route-anomaly proxy unless future orchestration supplies a fleet-baseline workflow.
+
+## CLI Boundary
+
+The current integration boundary is the CLI executable. A future FastAPI or job-processing backend can call the CLI with explicit paths for AIS input, config, protected areas, and desired outputs. This keeps Phase 1 deployable without committing to a server framework.
 
 ## Data Contracts
 
@@ -68,14 +74,11 @@ Protected-area input columns:
 name,centre_latitude,centre_longitude,radius_km
 ```
 
-## Design Choices
+## Design Boundaries
 
-- Keep each analytical stage independently testable.
-- Prefer deterministic, explainable methods over opaque scoring.
-- Treat AIS row errors as recoverable warnings when possible.
-- Treat malformed reference data, such as protected-area definitions, as fatal.
-- Use simple models first, with clear documentation of limitations.
-
-## Current Boundaries
-
-The system analyses AIS trajectory data only. It does not currently ingest satellite imagery, radar, licensing records, vessel ownership data, catch documentation, or port-state-control data.
+- AIS-only trajectory analysis.
+- Deterministic, explainable scoring for analyst triage.
+- Recoverable AIS row issues become structured warnings.
+- Reference-data and config errors are fatal.
+- Protected areas use circular approximations, not legal polygon boundaries.
+- No backend API, frontend dashboard, live AIS streaming, or production ML anomaly model is included in Phase 1.

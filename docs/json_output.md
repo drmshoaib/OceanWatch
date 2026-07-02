@@ -9,7 +9,7 @@ Example:
   --ais data\sample\sample_ais.csv `
   --protected-areas data\sample\protected_areas.csv `
   --config configs\default_config.json `
-  --output reports\risk_report.csv `
+  --csv-output reports\risk_report.csv `
   --markdown-output reports\risk_report.md `
   --json-output reports\risk_report.json
 ```

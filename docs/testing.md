@@ -1,73 +1,59 @@
 # Testing
 
-OceanWatchAI uses Catch2 unit tests and CTest integration through CMake. The test suite is intended to make the analytical assumptions visible and to guard against regressions in parsing, math, feature extraction, scoring, and report generation.
+OceanWatchAI uses Catch2 unit tests and CTest integration through CMake. The Phase 1 suite covers the core engine modules, CLI behaviour, output writers, and one full end-to-end smoke test over the checked-in sample data.
 
-## Test Areas
+## Test Layers
 
-`CsvLoaderTests`
+### Unit Tests
 
-- valid AIS loading
-- malformed row warnings
-- multiple vessels
-- timestamp ordering
-- missing required columns
+The Catch2 test executable validates the reusable engine code directly:
 
-`GeospatialUtilsTests`
+- `CsvLoaderTests`: valid AIS loading, structured warnings, malformed rows, missing fields, invalid coordinates, timestamp ordering, and multiple vessels.
+- `GeospatialUtilsTests`: Haversine distance, coordinate validation, timestamp differences, speed consistency, acceleration, and turning angles.
+- `FeatureExtractorTests`: distance, duration, low-speed fraction, turning fraction, AIS gap metrics, formulas, and invalid/unsorted tracks.
+- `RiskScoringEngineTests`: deterministic component scoring, configurable weights, risk bands, explanations, and invalid feature validation.
+- `AnalysisConfigTests`: JSON config parsing, defaults, validation, weights, thresholds, and risk-band ordering.
+- `RunMetadataTests`: generated/provided run IDs, UTC timestamp shape, software version, config hash, and metadata counters.
+- `ProtectedAreaProximityTests`: protected-area CSV loading, inside/near detection, timing summaries, and invalid configuration.
+- `ReportWriterTests`, `JsonReportWriterTests`, and `GeoJsonWriterTests`: CSV/Markdown output, JSON schema, GeoJSON FeatureCollection output, directory creation, and writer error handling.
+- `StatisticalAnomalyDetectorTests`: z-score detection, robust median absolute deviation, leave-one-out fleet scoring, and route-anomaly integration.
 
-- Haversine distance
-- coordinate validation
-- angle wrap-around near `0/360`
-- UTC timestamp differences
-- speed consistency
-- acceleration
-- turning angle
+### CLI Integration Tests
 
-`FeatureExtractorTests`
+CTest script tests run the built executable and verify user-facing behaviour:
 
-- empty and single-point tracks
-- distance and duration
-- low-speed fraction
-- turning fraction
-- AIS gap counting
-- score formulas
-- unsorted-track rejection
+- config-file loading with default and custom configs
+- structured warning handling and `--fail-on-warnings`
+- JSON output and metadata propagation
+- GeoJSON output and coordinate ordering
+- stable CLI flags, `--version`, `--help`, and legacy aliases
 
-`RiskScoringEngineTests`
+### Phase 1 End-To-End Test
 
-- component score calculations
-- risk band thresholds
-- explanation generation
-- invalid feature validation
+`phase1_end_to_end` is the single Phase 1 MVP smoke test. It runs the CLI with:
 
-`StatisticalAnomalyDetectorTests`
+- `data/sample/sample_ais.csv`
+- `data/sample/protected_areas.csv`
+- `configs/default_config.json`
+- explicit `--run-id phase1-e2e-test`
+- CSV, Markdown, JSON, and GeoJSON outputs in one run
 
-- z-score detection
-- robust median absolute deviation
-- leave-one-out fleet scoring
-- optional risk-engine route-anomaly integration
+The test checks process success, non-empty human-readable reports, valid JSON/GeoJSON documents, required JSON root sections, run metadata, vessel risk fields, and at least one GeoJSON `vessel_track` feature. It intentionally avoids brittle floating-point snapshots.
 
-`ProtectedAreaProximityTests`
+## Windows Test Command
 
-- protected-area CSV loading
-- point entry
-- near-zone detection
-- time inside and near areas
-- invalid configuration
+This is the full Windows command sequence used for Phase 1 validation:
 
-`ReportWriterTests`
+```powershell
+$env:Path = 'C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin;' + $env:Path
+cmake -S . -B out/build/vs2026-debug -G "Visual Studio 18 2026" -A x64 -DOCEANWATCHAI_BUILD_TESTS=ON
+cmake --build out/build/vs2026-debug --config Debug --parallel
+ctest --test-dir out/build/vs2026-debug --build-config Debug --output-on-failure
+```
 
-- compact CSV schema
-- Markdown report sections
-- CSV escaping
-- output directory creation
+## Portable Local Test Command
 
-`phase1_end_to_end`
-
-- CLI smoke test using checked-in sample AIS, protected-area, and config files
-- writes CSV, Markdown, JSON, and GeoJSON outputs in one run
-- validates output existence and machine-readable JSON/GeoJSON structure without brittle numeric snapshots
-
-## Running Tests
+Developers using the Ninja preset can still run:
 
 ```powershell
 cmake --preset ninja-debug
@@ -75,10 +61,8 @@ cmake --build --preset ninja-debug
 ctest --test-dir out/build/ninja-debug --output-on-failure
 ```
 
-Visual Studio users can also run tests through Test Explorer after opening the CMake folder.
+## Coverage Philosophy
 
-## Current Coverage Philosophy
-
-The tests use small synthetic datasets where expected values are easy to verify. This is intentional: the project prioritizes auditability of formulas and rule thresholds.
+The tests use small synthetic datasets where expected values are easy to verify. This is intentional: the project prioritizes auditability of formulas, parser behaviour, and rule thresholds.
 
 Future testing should add larger AIS fixtures, fuzzing for CSV input, performance tests, and integration tests over representative real-world data after licensing and privacy constraints are understood.

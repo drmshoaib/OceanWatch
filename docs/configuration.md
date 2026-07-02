@@ -17,14 +17,14 @@ Running without `--config` uses the same values as `configs/default_config.json`
   --ais data\sample\sample_ais.csv `
   --protected-areas data\sample\protected_areas.csv `
   --config configs\default_config.json `
-  --output reports\risk_report.csv
+  --csv-output reports\risk_report.csv
 ```
 
 ## Schema Overview
 
 The config is a JSON object with optional sections. Missing values fall back to the built-in defaults.
 
-The current CLI applies `feature_extraction`, `risk_scoring`, and `risk_bands`. The `protected_area` section is loaded and validated as part of the shared default model, but protected-area report scoring remains unchanged in this step.
+The CLI applies `feature_extraction`, `risk_scoring`, `risk_bands`, and `protected_area` values from the active configuration. The checked-in default values are:
 
 ```json
 {
@@ -67,8 +67,11 @@ The current CLI applies `feature_extraction`, `risk_scoring`, and `risk_bands`. 
 - Numeric values must be finite.
 - Low-speed thresholds must satisfy `0 <= low_speed_min_knots <= low_speed_max_knots`.
 - Turning thresholds must be in `[0, 180]` degrees.
+- Feature-extraction suspicious manoeuvre weights must have a positive total.
 - Risk-scoring weights must be non-negative and sum to `1.0`.
+- Severe AIS gap hours must be greater than or equal to the AIS gap threshold.
 - Risk-band upper bounds must be strictly increasing.
+- Protected-area buffers, loitering thresholds, and report score rates must be non-negative.
 - Scale factors such as `max_gap_scale_hours` and `gap_count_scale` must be positive.
 
 Invalid config files cause the CLI to exit with an error before AIS analysis starts.

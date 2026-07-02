@@ -8,7 +8,7 @@ Example:
 .\out\build\ninja-debug\OceanWatchAI.exe `
   --ais data\sample\sample_ais.csv `
   --protected-areas data\sample\protected_areas.csv `
-  --output reports\risk_report.csv `
+  --csv-output reports\risk_report.csv `
   --json-output reports\risk_report.json `
   --geojson-output reports\vessel_tracks.geojson
 ```

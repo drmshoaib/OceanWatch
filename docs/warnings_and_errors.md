@@ -19,7 +19,7 @@ Recoverable AIS warnings currently cover malformed rows, missing required fields
 Use `--fail-on-warnings` to make recoverable warnings fatal for stricter ingestion workflows:
 
 ```powershell
-OceanWatchAI.exe --ais data/sample/sample_ais.csv --output reports/risk_report.csv --fail-on-warnings
+OceanWatchAI.exe --ais data/sample/sample_ais.csv --csv-output reports/risk_report.csv --fail-on-warnings
 ```
 
 Without this flag, warning cases continue to process valid rows.
