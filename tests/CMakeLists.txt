@@ -10,6 +10,7 @@ FetchContent_MakeAvailable(Catch2)
 
 add_executable(oceanwatchai_tests
     AnalysisConfigTests.cpp
+    AnalysisEventTests.cpp
     CsvLoaderTests.cpp
     FeatureExtractorTests.cpp
     GeoJsonWriterTests.cpp
