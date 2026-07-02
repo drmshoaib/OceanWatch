@@ -91,3 +91,13 @@ add_test(
         "-DTEST_WORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/cli_stability"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/CliStabilityIntegrationTest.cmake
 )
+
+add_test(
+    NAME phase1_end_to_end
+    COMMAND
+        "${CMAKE_COMMAND}"
+        "-DCLI_EXECUTABLE=$<TARGET_FILE:OceanWatchAI>"
+        "-DSOURCE_DIR=${PROJECT_SOURCE_DIR}"
+        "-DTEST_WORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/phase1_end_to_end"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/Phase1EndToEndIntegrationTest.cmake
+)

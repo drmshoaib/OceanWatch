@@ -61,6 +61,12 @@ OceanWatchAI uses Catch2 unit tests and CTest integration through CMake. The tes
 - CSV escaping
 - output directory creation
 
+`phase1_end_to_end`
+
+- CLI smoke test using checked-in sample AIS, protected-area, and config files
+- writes CSV, Markdown, JSON, and GeoJSON outputs in one run
+- validates output existence and machine-readable JSON/GeoJSON structure without brittle numeric snapshots
+
 ## Running Tests
 
 ```powershell
