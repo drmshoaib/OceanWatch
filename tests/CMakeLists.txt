@@ -15,6 +15,7 @@ add_executable(oceanwatchai_tests
     GeoJsonWriterTests.cpp
     GeospatialUtilsTests.cpp
     JsonReportWriterTests.cpp
+    ProtectedAreaModelTests.cpp
     ProtectedAreaProximityTests.cpp
     ReportWriterTests.cpp
     RiskScoringEngineTests.cpp
@@ -36,7 +37,7 @@ target_compile_definitions(oceanwatchai_tests
 )
 
 if(MSVC)
-    target_compile_options(oceanwatchai_tests PRIVATE /W4 /permissive-)
+    target_compile_options(oceanwatchai_tests PRIVATE /W4 /permissive- /FS)
 else()
     target_compile_options(oceanwatchai_tests PRIVATE -Wall -Wextra -Wpedantic)
 endif()
