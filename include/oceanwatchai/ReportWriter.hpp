@@ -7,10 +7,16 @@
 
 #include <filesystem>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
 namespace oceanwatchai {
+
+class OutputWriteError final : public std::runtime_error {
+public:
+    using std::runtime_error::runtime_error;
+};
 
 struct VesselAnalysisReport {
     TrackFeatures features;

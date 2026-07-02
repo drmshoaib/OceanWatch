@@ -1,5 +1,7 @@
 #include "oceanwatchai/AisCsvLoader.hpp"
 
+#include "oceanwatchai/GeospatialUtils.hpp"
+
 #include <array>
 #include <charconv>
 #include <cmath>
@@ -7,10 +9,12 @@
 #include <limits>
 #include <map>
 #include <numeric>
+#include <optional>
 #include <sstream>
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <unordered_set>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -26,6 +30,8 @@ constexpr std::array<std::string_view, 6> kRequiredColumns{
     "speed_knots",
     "course_deg",
 };
+
+constexpr double kUnrealisticSpeedWarningKnots = 80.0;
 
 [[nodiscard]] std::string trim(std::string_view value)
 {
@@ -73,7 +79,10 @@ constexpr std::array<std::string_view, 6> kRequiredColumns{
             field.clear();
         } else if (ch == '"') {
             if (!trim(field).empty()) {
-                throw CsvLoadError{line_error(line_number, "unexpected quote inside unquoted field")};
+                throw CsvLoadError{
+                    line_error(line_number, "unexpected quote inside unquoted field"),
+                    "ais_malformed_row",
+                    "malformed_ais_row"};
             }
             in_quotes = true;
         } else {
@@ -82,7 +91,10 @@ constexpr std::array<std::string_view, 6> kRequiredColumns{
     }
 
     if (in_quotes) {
-        throw CsvLoadError{line_error(line_number, "unterminated quoted field")};
+        throw CsvLoadError{
+            line_error(line_number, "unterminated quoted field"),
+            "ais_malformed_row",
+            "malformed_ais_row"};
     }
 
     fields.push_back(trim(field));
@@ -123,7 +135,10 @@ constexpr std::array<std::string_view, 6> kRequiredColumns{
 {
     const auto trimmed = trim(value);
     if (trimmed.empty()) {
-        throw CsvLoadError{line_error(line_number, "empty numeric field: " + std::string{column_name})};
+        throw CsvLoadError{
+            line_error(line_number, "empty numeric field: " + std::string{column_name}),
+            "ais_missing_required_field",
+            "missing_required_field"};
     }
 
     double result = 0.0;
@@ -132,7 +147,10 @@ constexpr std::array<std::string_view, 6> kRequiredColumns{
     const auto [next, error] = std::from_chars(begin, end, result);
 
     if (error != std::errc{} || next != end || !std::isfinite(result)) {
-        throw CsvLoadError{line_error(line_number, "invalid numeric field: " + std::string{column_name})};
+        throw CsvLoadError{
+            line_error(line_number, "invalid numeric field: " + std::string{column_name}),
+            "ais_invalid_numeric_value",
+            "invalid_numeric_value"};
     }
 
     return result;
@@ -143,12 +161,14 @@ void require_range(
     double min_value,
     double max_value,
     std::string_view column_name,
-    std::size_t line_number)
+    std::size_t line_number,
+    std::string code,
+    std::string warning_type)
 {
     if (value < min_value || value > max_value) {
         std::ostringstream message;
         message << column_name << " outside expected range [" << min_value << ", " << max_value << "]";
-        throw CsvLoadError{line_error(line_number, message.str())};
+        throw CsvLoadError{line_error(line_number, message.str()), std::move(code), std::move(warning_type)};
     }
 }
 
@@ -175,32 +195,109 @@ void require_range(
     };
 
     if (point.vessel_id.empty()) {
-        throw CsvLoadError{line_error(line_number, "vessel_id is required")};
+        throw CsvLoadError{
+            line_error(line_number, "vessel_id is required"),
+            "ais_missing_required_field",
+            "missing_required_field"};
     }
 
     if (point.timestamp.empty()) {
-        throw CsvLoadError{line_error(line_number, "timestamp is required")};
+        throw CsvLoadError{
+            line_error(line_number, "timestamp is required"),
+            "ais_missing_required_field",
+            "missing_required_field"};
     }
 
-    require_range(point.latitude, -90.0, 90.0, "latitude", line_number);
-    require_range(point.longitude, -180.0, 180.0, "longitude", line_number);
-    require_range(point.speed_knots, 0.0, std::numeric_limits<double>::max(), "speed_knots", line_number);
-    require_range(point.course_deg, 0.0, 360.0, "course_deg", line_number);
+    require_range(point.latitude, -90.0, 90.0, "latitude", line_number, "ais_invalid_coordinate", "invalid_coordinate");
+    require_range(
+        point.longitude,
+        -180.0,
+        180.0,
+        "longitude",
+        line_number,
+        "ais_invalid_coordinate",
+        "invalid_coordinate");
+    require_range(
+        point.speed_knots,
+        0.0,
+        std::numeric_limits<double>::max(),
+        "speed_knots",
+        line_number,
+        "ais_invalid_numeric_value",
+        "invalid_numeric_value");
+    require_range(
+        point.course_deg,
+        0.0,
+        360.0,
+        "course_deg",
+        line_number,
+        "ais_invalid_numeric_value",
+        "invalid_numeric_value");
+
+    try {
+        (void)time_difference_hours(point.timestamp, point.timestamp);
+    } catch (const std::exception& error) {
+        throw CsvLoadError{
+            line_error(line_number, std::string{"invalid timestamp: "} + error.what()),
+            "ais_invalid_timestamp",
+            "invalid_timestamp"};
+    }
 
     return point;
 }
 
 void add_warning(
     std::vector<CsvWarning>& warnings,
+    std::string code,
+    std::string warning_type,
     std::size_t line_number,
+    std::optional<std::string> vessel_id,
     std::string message,
     std::string raw_line)
 {
     warnings.push_back(CsvWarning{
-        .line_number = line_number,
+        .code = std::move(code),
+        .warning_type = std::move(warning_type),
+        .severity = "warning",
+        .row_number = line_number,
+        .vessel_id = std::move(vessel_id),
         .message = std::move(message),
         .raw_line = std::move(raw_line),
     });
+}
+
+void add_row_error_warning(
+    std::vector<CsvWarning>& warnings,
+    const CsvLoadError& error,
+    std::size_t line_number,
+    std::optional<std::string> vessel_id,
+    const std::string& raw_line)
+{
+    add_warning(
+        warnings,
+        error.code(),
+        error.warning_type(),
+        line_number,
+        std::move(vessel_id),
+        error.what(),
+        raw_line);
+}
+
+[[nodiscard]] std::optional<std::string> optional_vessel_id(
+    const std::vector<std::string>& fields,
+    const std::unordered_map<std::string, std::size_t>& header_index)
+{
+    const auto iterator = header_index.find("vessel_id");
+    if (iterator == header_index.end() || iterator->second >= fields.size()) {
+        return std::nullopt;
+    }
+
+    const auto value = trim(fields[iterator->second]);
+    if (value.empty()) {
+        return std::nullopt;
+    }
+
+    return value;
 }
 
 [[nodiscard]] std::vector<VesselTrack> to_sorted_tracks(std::map<std::string, VesselTrack>& grouped_tracks)
@@ -262,6 +359,8 @@ AisCsvLoadResult load_ais_csv(std::istream& input)
 
     const auto header_index = build_header_index(headers, line_number);
     std::map<std::string, VesselTrack> grouped_tracks;
+    std::unordered_map<std::string, std::string> last_timestamp_by_vessel;
+    std::unordered_map<std::string, std::unordered_set<std::string>> timestamps_by_vessel;
     AisCsvLoadResult result;
 
     while (std::getline(input, line)) {
@@ -270,20 +369,66 @@ AisCsvLoadResult load_ais_csv(std::istream& input)
             continue;
         }
 
+        ++result.total_rows_read;
+        std::optional<std::string> vessel_id;
+
         try {
             const auto fields = parse_csv_line(line, line_number);
+            vessel_id = optional_vessel_id(fields, header_index);
             if (fields.size() != headers.size()) {
                 std::ostringstream message;
                 message << "expected " << headers.size() << " fields but found " << fields.size();
-                throw CsvLoadError{line_error(line_number, message.str())};
+                throw CsvLoadError{
+                    line_error(line_number, message.str()),
+                    "ais_malformed_row",
+                    "malformed_ais_row"};
             }
 
             auto point = parse_point(fields, header_index, line_number);
-            const auto vessel_id = point.vessel_id;
-            auto insert_result = grouped_tracks.try_emplace(vessel_id, vessel_id);
+
+            auto& seen_timestamps = timestamps_by_vessel[point.vessel_id];
+            if (seen_timestamps.contains(point.timestamp)) {
+                add_warning(
+                    result.warnings,
+                    "ais_duplicate_timestamp",
+                    "duplicate_timestamp",
+                    line_number,
+                    point.vessel_id,
+                    line_error(line_number, "duplicate timestamp for vessel_id " + point.vessel_id),
+                    line);
+            }
+            seen_timestamps.insert(point.timestamp);
+
+            auto& last_timestamp = last_timestamp_by_vessel[point.vessel_id];
+            if (!last_timestamp.empty() && point.timestamp < last_timestamp) {
+                add_warning(
+                    result.warnings,
+                    "ais_non_monotonic_timestamp",
+                    "non_monotonic_timestamp",
+                    line_number,
+                    point.vessel_id,
+                    line_error(line_number, "timestamp is earlier than a previous row for vessel_id " + point.vessel_id),
+                    line);
+            }
+            last_timestamp = point.timestamp;
+
+            if (point.speed_knots > kUnrealisticSpeedWarningKnots) {
+                add_warning(
+                    result.warnings,
+                    "ais_unrealistic_speed",
+                    "unrealistic_speed",
+                    line_number,
+                    point.vessel_id,
+                    line_error(line_number, "speed_knots is unusually high for AIS vessel data"),
+                    line);
+            }
+
+            const auto track_vessel_id = point.vessel_id;
+            auto insert_result = grouped_tracks.try_emplace(track_vessel_id, track_vessel_id);
             insert_result.first->second.add_point(std::move(point));
         } catch (const CsvLoadError& error) {
-            add_warning(result.warnings, line_number, error.what(), line);
+            ++result.skipped_row_count;
+            add_row_error_warning(result.warnings, error, line_number, std::move(vessel_id), line);
         }
     }
 

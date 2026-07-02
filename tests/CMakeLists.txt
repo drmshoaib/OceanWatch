@@ -51,3 +51,12 @@ add_test(
         "-DTEST_WORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/cli_config_loading"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/CliConfigIntegrationTest.cmake
 )
+
+add_test(
+    NAME cli_warnings_and_errors
+    COMMAND
+        "${CMAKE_COMMAND}"
+        "-DCLI_EXECUTABLE=$<TARGET_FILE:OceanWatchAI>"
+        "-DTEST_WORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/cli_warnings_and_errors"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/CliWarningsIntegrationTest.cmake
+)

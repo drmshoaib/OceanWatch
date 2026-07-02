@@ -27,6 +27,8 @@ TEST_CASE("AIS CSV loader groups valid rows into vessel tracks")
 
     REQUIRE(result.warnings.empty());
     REQUIRE(result.tracks.size() == 1);
+    CHECK(result.total_rows_read == 2);
+    CHECK(result.skipped_row_count == 0);
     REQUIRE(result.point_count() == 2);
 
     const auto* track = result.find_track("FV-OCEAN-001");
@@ -54,8 +56,21 @@ TEST_CASE("AIS CSV loader skips malformed rows and returns warnings")
     const auto result = oceanwatchai::load_ais_csv(input);
 
     REQUIRE(result.warnings.size() == 2);
-    CHECK(result.warnings[0].line_number == 3);
-    CHECK(result.warnings[1].line_number == 4);
+    CHECK(result.warnings[0].code == "ais_invalid_numeric_value");
+    CHECK(result.warnings[0].warning_type == "invalid_numeric_value");
+    CHECK(result.warnings[0].severity == "warning");
+    REQUIRE(result.warnings[0].row_number);
+    CHECK(*result.warnings[0].row_number == 3);
+    REQUIRE(result.warnings[0].vessel_id);
+    CHECK(*result.warnings[0].vessel_id == "FV-OCEAN-001");
+    REQUIRE(result.warnings[0].raw_line);
+    CHECK(result.warnings[0].raw_line->find("not-a-latitude") != std::string::npos);
+
+    CHECK(result.warnings[1].code == "ais_invalid_numeric_value");
+    REQUIRE(result.warnings[1].row_number);
+    CHECK(*result.warnings[1].row_number == 4);
+    CHECK(result.total_rows_read == 4);
+    CHECK(result.skipped_row_count == 2);
     CHECK(result.point_count() == 2);
 
     const auto* track = result.find_track("FV-OCEAN-001");
@@ -69,14 +84,15 @@ TEST_CASE("AIS CSV loader groups multiple vessels")
 {
     auto input = make_stream(
         "vessel_id,timestamp,latitude,longitude,speed_knots,course_deg\n"
-        "FV-OCEAN-002,2026-06-16T05:05:00Z,51.6211,1.3895,1.8,96.0\n"
+        "FV-OCEAN-002,2026-06-16T05:00:00Z,51.6200,1.3840,2.1,92.5\n"
         "FV-OCEAN-001,2026-06-16T05:00:00Z,51.5120,1.4220,8.4,145.0\n"
-        "FV-OCEAN-002,2026-06-16T05:00:00Z,51.6200,1.3840,2.1,92.5\n");
+        "FV-OCEAN-002,2026-06-16T05:05:00Z,51.6211,1.3895,1.8,96.0\n");
 
     const auto result = oceanwatchai::load_ais_csv(input);
 
     REQUIRE(result.warnings.empty());
     REQUIRE(result.tracks.size() == 2);
+    CHECK(result.total_rows_read == 3);
     CHECK(result.point_count() == 3);
 
     const auto* first_track = result.find_track("FV-OCEAN-001");
@@ -97,7 +113,9 @@ TEST_CASE("AIS CSV loader sorts each vessel track by timestamp")
 
     const auto result = oceanwatchai::load_ais_csv(input);
 
-    REQUIRE(result.warnings.empty());
+    REQUIRE(result.warnings.size() == 1);
+    CHECK(result.warnings[0].code == "ais_non_monotonic_timestamp");
+    CHECK(result.warnings[0].warning_type == "non_monotonic_timestamp");
     const auto* track = result.find_track("FV-OCEAN-001");
     REQUIRE(track != nullptr);
     REQUIRE(track->size() == 3);
@@ -105,6 +123,91 @@ TEST_CASE("AIS CSV loader sorts each vessel track by timestamp")
     CHECK(track->points()[0].timestamp == "2026-06-16T05:00:00Z");
     CHECK(track->points()[1].timestamp == "2026-06-16T05:05:00Z");
     CHECK(track->points()[2].timestamp == "2026-06-16T05:10:00Z");
+}
+
+TEST_CASE("AIS CSV loader creates structured warnings for malformed rows")
+{
+    auto input = make_stream(
+        "vessel_id,timestamp,latitude,longitude,speed_knots,course_deg\n"
+        "FV-OCEAN-001,2026-06-16T05:00:00Z,51.5120,1.4220,8.4,145.0\n"
+        "FV-OCEAN-001,2026-06-16T05:05:00Z,51.5065,1.4382,8.1\n");
+
+    const auto result = oceanwatchai::load_ais_csv(input);
+
+    REQUIRE(result.warnings.size() == 1);
+    CHECK(result.warnings[0].code == "ais_malformed_row");
+    CHECK(result.warnings[0].warning_type == "malformed_ais_row");
+    REQUIRE(result.warnings[0].row_number);
+    CHECK(*result.warnings[0].row_number == 3);
+    CHECK(result.skipped_row_count == 1);
+    CHECK(result.point_count() == 1);
+}
+
+TEST_CASE("AIS CSV loader creates structured warnings for missing required fields")
+{
+    auto input = make_stream(
+        "vessel_id,timestamp,latitude,longitude,speed_knots,course_deg\n"
+        ",2026-06-16T05:00:00Z,51.5120,1.4220,8.4,145.0\n"
+        "FV-OCEAN-001,2026-06-16T05:05:00Z,51.5065,1.4382,8.1,147.5\n");
+
+    const auto result = oceanwatchai::load_ais_csv(input);
+
+    REQUIRE(result.warnings.size() == 1);
+    CHECK(result.warnings[0].code == "ais_missing_required_field");
+    CHECK(result.warnings[0].warning_type == "missing_required_field");
+    CHECK_FALSE(result.warnings[0].vessel_id);
+    CHECK(result.skipped_row_count == 1);
+    CHECK(result.point_count() == 1);
+}
+
+TEST_CASE("AIS CSV loader creates structured warnings for invalid coordinates")
+{
+    auto input = make_stream(
+        "vessel_id,timestamp,latitude,longitude,speed_knots,course_deg\n"
+        "FV-OCEAN-001,2026-06-16T05:00:00Z,91.0,1.4220,8.4,145.0\n"
+        "FV-OCEAN-001,2026-06-16T05:05:00Z,51.5065,1.4382,8.1,147.5\n");
+
+    const auto result = oceanwatchai::load_ais_csv(input);
+
+    REQUIRE(result.warnings.size() == 1);
+    CHECK(result.warnings[0].code == "ais_invalid_coordinate");
+    CHECK(result.warnings[0].warning_type == "invalid_coordinate");
+    CHECK(result.skipped_row_count == 1);
+    CHECK(result.point_count() == 1);
+}
+
+TEST_CASE("AIS CSV loader creates structured warnings for invalid timestamps")
+{
+    auto input = make_stream(
+        "vessel_id,timestamp,latitude,longitude,speed_knots,course_deg\n"
+        "FV-OCEAN-001,not-a-timestamp,51.5120,1.4220,8.4,145.0\n"
+        "FV-OCEAN-001,2026-06-16T05:05:00Z,51.5065,1.4382,8.1,147.5\n");
+
+    const auto result = oceanwatchai::load_ais_csv(input);
+
+    REQUIRE(result.warnings.size() == 1);
+    CHECK(result.warnings[0].code == "ais_invalid_timestamp");
+    CHECK(result.warnings[0].warning_type == "invalid_timestamp");
+    REQUIRE(result.warnings[0].vessel_id);
+    CHECK(*result.warnings[0].vessel_id == "FV-OCEAN-001");
+    CHECK(result.skipped_row_count == 1);
+    CHECK(result.point_count() == 1);
+}
+
+TEST_CASE("AIS CSV loader warns on duplicate timestamps and unrealistic speeds without skipping rows")
+{
+    auto input = make_stream(
+        "vessel_id,timestamp,latitude,longitude,speed_knots,course_deg\n"
+        "FV-OCEAN-001,2026-06-16T05:00:00Z,51.5120,1.4220,8.4,145.0\n"
+        "FV-OCEAN-001,2026-06-16T05:00:00Z,51.5065,1.4382,90.0,147.5\n");
+
+    const auto result = oceanwatchai::load_ais_csv(input);
+
+    REQUIRE(result.warnings.size() == 2);
+    CHECK(result.warnings[0].code == "ais_duplicate_timestamp");
+    CHECK(result.warnings[1].code == "ais_unrealistic_speed");
+    CHECK(result.skipped_row_count == 0);
+    CHECK(result.point_count() == 2);
 }
 
 TEST_CASE("AIS CSV loader rejects files missing required columns")

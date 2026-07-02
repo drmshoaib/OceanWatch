@@ -13,7 +13,11 @@ void ensure_parent_directory(const std::filesystem::path& output_path)
 {
     const auto parent = output_path.parent_path();
     if (!parent.empty()) {
-        std::filesystem::create_directories(parent);
+        try {
+            std::filesystem::create_directories(parent);
+        } catch (const std::filesystem::filesystem_error& error) {
+            throw OutputWriteError{"Unable to create report output directory: " + std::string{error.what()}};
+        }
     }
 }
 
@@ -150,7 +154,7 @@ void write_csv_report(const std::filesystem::path& output_path, const std::vecto
 
     std::ofstream output{output_path};
     if (!output) {
-        throw std::runtime_error{"Unable to open CSV report for writing: " + output_path.string()};
+        throw OutputWriteError{"Unable to open CSV report for writing: " + output_path.string()};
     }
 
     output << std::fixed << std::setprecision(3);
@@ -190,7 +194,7 @@ void write_markdown_report(
 
     std::ofstream output{output_path};
     if (!output) {
-        throw std::runtime_error{"Unable to open Markdown report for writing: " + output_path.string()};
+        throw OutputWriteError{"Unable to open Markdown report for writing: " + output_path.string()};
     }
 
     output << std::fixed << std::setprecision(2);
