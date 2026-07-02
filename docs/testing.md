@@ -1,6 +1,6 @@
 # Testing
 
-OceanWatchAI uses Catch2 unit tests and CTest integration through CMake. The Phase 1 suite covers the core engine modules, CLI behaviour, output writers, and one full end-to-end smoke test over the checked-in sample data.
+OceanWatchAI uses Catch2 unit tests and CTest integration through CMake. The suite covers the core engine modules, CLI behaviour, output writers, protected-area workflows, event evidence, and end-to-end smoke tests over the checked-in sample data.
 
 ## Test Layers
 
@@ -17,6 +17,7 @@ The Catch2 test executable validates the reusable engine code directly:
 - `ProtectedAreaProximityTests`: protected-area CSV loading, polygon-aware inside/near detection, timing summaries, geometry-type propagation, and invalid configuration.
 - `ProtectedAreaGeoJsonLoaderTests` and `PolygonGeometryTests`: GeoJSON Polygon/MultiPolygon loading, coordinate conversion, ring validation, holes, point-in-polygon checks, and approximate boundary distance.
 - `ReportWriterTests`, `JsonReportWriterTests`, and `GeoJsonWriterTests`: CSV/Markdown output, JSON schema, GeoJSON FeatureCollection output, directory creation, and writer error handling.
+- `AnalysisEventTests` and `EventDetectorTests`: deterministic event IDs, AIS gaps, low-speed clusters, high-turning clusters, protected-area evidence events, severity assignment, and optional event context.
 - `StatisticalAnomalyDetectorTests`: z-score detection, robust median absolute deviation, leave-one-out fleet scoring, and route-anomaly integration.
 
 ### CLI Integration Tests
@@ -29,6 +30,7 @@ CTest script tests run the built executable and verify user-facing behaviour:
 - GeoJSON output and coordinate ordering
 - CSV and GeoJSON protected-area inputs through `--protected-areas`
 - protected-area geometry-type output in JSON, Markdown, and vessel-track GeoJSON
+- event evidence in JSON, GeoJSON, and Markdown outputs
 - stable CLI flags, `--version`, `--help`, and legacy aliases
 
 `cli_protected_areas` is the Phase 2 protected-area integration test. It verifies that CSV circle inputs still work, GeoJSON Polygon/MultiPolygon inputs work through the same CLI flag, malformed protected-area reference data fails clearly, and protected-area geometry types appear in generated outputs.
@@ -45,9 +47,21 @@ CTest script tests run the built executable and verify user-facing behaviour:
 
 The test checks process success, non-empty human-readable reports, valid JSON/GeoJSON documents, required JSON root sections, run metadata, vessel risk fields, and at least one GeoJSON `vessel_track` feature. It intentionally avoids brittle floating-point snapshots.
 
+### Phase 3 End-To-End Test
+
+`phase3_end_to_end` is the Phase 3 event-evidence smoke test. It runs the CLI with:
+
+- `data/sample/sample_ais.csv`
+- `data/sample/protected_areas.geojson`
+- `configs/default_config.json`
+- explicit `--run-id phase3-e2e-test`
+- CSV, Markdown, JSON, and GeoJSON outputs in one run
+
+The test checks process success, non-empty report files, Markdown `Event Evidence`, root JSON `events`, summary `event_count`, per-vessel `event_count` and `event_ids`, at least one JSON event, at least one GeoJSON `analysis_event` feature, and at least one GeoJSON `vessel_track` feature. It avoids exact event counts.
+
 ## Windows Test Command
 
-This is the full Windows command sequence used for Phase 1 and Phase 2 validation:
+This is the full Windows command sequence used for Phase 1, Phase 2, and Phase 3 validation:
 
 ```powershell
 $env:Path = 'C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin;' + $env:Path

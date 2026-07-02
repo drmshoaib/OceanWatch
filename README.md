@@ -26,8 +26,9 @@ This project is intentionally scoped to AIS trajectory data. It does not process
 - Configurable deterministic risk scoring with component explanations and risk bands
 - Lightweight z-score and median absolute deviation anomaly detection
 - Protected-area proximity for CSV circle definitions and GeoJSON Polygon/MultiPolygon boundaries
+- Event-level evidence in Markdown, JSON, and GeoJSON reports for analyst triage
 - Run metadata, run IDs, config hashes, and provenance fields
-- CSV, GitHub-friendly Markdown, structured JSON, and GeoJSON track output
+- CSV, GitHub-friendly Markdown, structured JSON, and GeoJSON track/event output
 - Stable CLI flags for backend/API orchestration
 - Catch2 unit tests covering parser, geospatial, feature, risk, anomaly, protected-area, and report logic
 
@@ -42,6 +43,10 @@ Current engine capabilities include AIS CSV ingestion, configurable feature extr
 Phase 2 polygon protected-area support is complete for the CLI engine. The existing `--protected-areas <path>` flag accepts CSV circular areas and GeoJSON Polygon/MultiPolygon areas. CSV remains supported for backward compatibility with Phase 1 workflows, while GeoJSON polygon input is recommended for realistic protected-area analysis.
 
 Polygon analysis uses lightweight internal geometry suitable for triage and dashboard integration. Legal-grade geospatial processing, regulatory interpretation, segment-polygon intersection timing, and protected-area polygon map layers are still deferred. Output GeoJSON currently emits vessel tracks and protected-area summary properties, not protected-area polygon layers.
+
+## Phase 3 Status
+
+Phase 3 event evidence is complete for the CLI engine. Markdown, JSON, and GeoJSON reports now include deterministic event-level evidence such as AIS gaps, low-speed clusters, high-turning clusters, and protected-area activity. CSV remains aggregate-only, and events are triage evidence for analyst review rather than legal conclusions.
 
 ## Visual Overview
 
@@ -231,6 +236,7 @@ Markdown report sections:
 - Summary table
 - Top suspicious vessels
 - High-risk explanations
+- Event evidence
 - Limitations
 
 ## Screenshots
@@ -272,6 +278,7 @@ C++ is a good fit for this prototype because maritime trajectory analysis can be
 - [System architecture](docs/system_architecture.md)
 - [Phase 1 engine hardening](docs/phase_1_engine_hardening.md)
 - [Phase 2 polygon protected areas](docs/phase_2_polygon_protected_areas.md)
+- [Phase 3 event evidence](docs/phase_3_event_evidence.md)
 - [Configuration](docs/configuration.md)
 - [CLI reference](docs/cli_reference.md)
 - [Warnings and errors](docs/warnings_and_errors.md)
@@ -412,6 +419,8 @@ configs/         Runtime analysis configuration defaults
 - Protected-area timing uses endpoint approximation; segment-polygon intersection is not implemented yet.
 - Antimeridian-crossing polygons are not handled yet.
 - Output GeoJSON does not emit protected-area polygon layers yet.
+- Event evidence is deterministic and rule-based, not ML anomaly detection.
+- CSV output remains aggregate-only and does not include event-level rows.
 - OceanWatchAI does not provide legal or regulatory interpretation of protected-area activity.
 - Live AIS streaming is not implemented.
 - The route anomaly component is a lightweight statistical/proxy signal, not a trained behavioural model.
