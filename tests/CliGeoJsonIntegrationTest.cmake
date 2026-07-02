@@ -8,6 +8,10 @@ if(NOT DEFINED TEST_WORK_DIR)
     message(FATAL_ERROR "TEST_WORK_DIR is required")
 endif()
 
+if(NOT DEFINED SOURCE_DIR)
+    message(FATAL_ERROR "SOURCE_DIR is required")
+endif()
+
 function(run_cli_success case_name)
     execute_process(
         COMMAND "${CLI_EXECUTABLE}" ${ARGN}
@@ -131,6 +135,65 @@ endif()
 string(JSON risk_band GET "${geojson_report}" features 0 properties risk_band)
 if(risk_band STREQUAL "")
     message(FATAL_ERROR "GeoJSON vessel risk_band was empty")
+endif()
+
+string(JSON feature_count LENGTH "${geojson_report}" features)
+if(feature_count LESS 2)
+    message(FATAL_ERROR "GeoJSON did not include analysis_event features")
+endif()
+
+set(found_analysis_event FALSE)
+math(EXPR last_feature_index "${feature_count} - 1")
+foreach(feature_index RANGE 0 ${last_feature_index})
+    string(JSON current_feature_type GET "${geojson_report}" features ${feature_index} properties feature_type)
+    if(current_feature_type STREQUAL "analysis_event")
+        set(found_analysis_event TRUE)
+        string(JSON event_id GET "${geojson_report}" features ${feature_index} properties event_id)
+        string(JSON event_type GET "${geojson_report}" features ${feature_index} properties event_type)
+        string(JSON event_geometry_type GET "${geojson_report}" features ${feature_index} geometry type)
+        if(event_id STREQUAL "" OR event_type STREQUAL "")
+            message(FATAL_ERROR "GeoJSON analysis_event feature was missing event_id or event_type")
+        endif()
+        if(NOT event_geometry_type STREQUAL "Point" AND NOT event_geometry_type STREQUAL "LineString")
+            message(FATAL_ERROR "GeoJSON analysis_event geometry was ${event_geometry_type}")
+        endif()
+    endif()
+endforeach()
+
+if(NOT found_analysis_event)
+    message(FATAL_ERROR "GeoJSON did not include any analysis_event feature")
+endif()
+
+set(sample_geojson_path "${TEST_WORK_DIR}/nested/sample_tracks.geojson")
+run_cli_success(
+    "CLI GeoJSON output with sample protected areas"
+    --ais "${SOURCE_DIR}/data/sample/sample_ais.csv"
+    --protected-areas "${SOURCE_DIR}/data/sample/protected_areas.geojson"
+    --run-id "cli-geojson-sample-protected-areas"
+    --geojson-output "${sample_geojson_path}"
+)
+
+file(READ "${sample_geojson_path}" sample_geojson_report)
+string(JSON sample_feature_count LENGTH "${sample_geojson_report}" features)
+if(sample_feature_count LESS 2)
+    message(FATAL_ERROR "Sample protected-area GeoJSON did not include event features")
+endif()
+
+set(found_protected_area_event FALSE)
+math(EXPR sample_last_feature_index "${sample_feature_count} - 1")
+foreach(feature_index RANGE 0 ${sample_last_feature_index})
+    string(JSON current_feature_type GET "${sample_geojson_report}" features ${feature_index} properties feature_type)
+    if(current_feature_type STREQUAL "analysis_event")
+        string(JSON event_area_name GET "${sample_geojson_report}" features ${feature_index} properties area_name)
+        string(JSON event_area_geometry_type GET "${sample_geojson_report}" features ${feature_index} properties area_geometry_type)
+        if(NOT event_area_name STREQUAL "null" AND NOT event_area_geometry_type STREQUAL "null")
+            set(found_protected_area_event TRUE)
+        endif()
+    endif()
+endforeach()
+
+if(NOT found_protected_area_event)
+    message(FATAL_ERROR "Sample protected-area GeoJSON did not include protected-area event properties")
 endif()
 
 set(unwritable_geojson_path "${TEST_WORK_DIR}/geojson_directory")

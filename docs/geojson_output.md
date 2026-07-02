@@ -41,6 +41,39 @@ If protected-area analysis is enabled, vessel-track properties include simple pr
 
 Tracks with fewer than two valid points are omitted from GeoJSON because a valid `LineString` requires at least two positions.
 
+## Analysis Event Features
+
+After vessel-track features, the same FeatureCollection includes one `analysis_event` feature for each detected event.
+
+Event feature properties include:
+
+- `feature_type`: `analysis_event`
+- `event_id`
+- `event_type`
+- `severity`
+- `vessel_id`
+- `start_time`
+- `end_time`
+- `duration_hours`
+- `start_point_index`
+- `end_point_index`
+- `point_count`
+- `area_name`
+- `area_geometry_type`
+- `gap_hours`
+- `max_turning_angle_deg`
+- `mean_speed_knots`
+- `distance_to_boundary_km`
+- `message`
+
+Optional event context fields are emitted as `null` when absent.
+
+Event geometry uses GeoJSON coordinate order `[longitude, latitude]`.
+
+- Segment-like events use a `LineString` when start and end coordinates differ.
+- Point-like events, such as protected-area entry and near-boundary events, use a `Point`.
+- Any event with identical start and end coordinates uses a `Point` to avoid degenerate LineStrings.
+
 ## Deferred
 
-Event-level point features such as AIS-gap markers, low-speed points, high-turning points, and protected-area inside/near observations are deferred to a later event-detection step. Full protected-area polygon geometry output is also out of scope for this output.
+Full protected-area polygon geometry output is still out of scope for this output.

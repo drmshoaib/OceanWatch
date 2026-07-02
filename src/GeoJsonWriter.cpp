@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <fstream>
 #include <nlohmann/json.hpp>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -44,6 +45,22 @@ void ensure_parent_directory(const std::filesystem::path& output_path)
     return coordinates;
 }
 
+[[nodiscard]] nlohmann::json coordinate_json(const GeoCoordinate& coordinate)
+{
+    return nlohmann::json::array({coordinate.longitude, coordinate.latitude});
+}
+
+[[nodiscard]] bool same_event_coordinate(const GeoCoordinate& lhs, const GeoCoordinate& rhs) noexcept
+{
+    return lhs.latitude == rhs.latitude && lhs.longitude == rhs.longitude;
+}
+
+[[nodiscard]] bool prefers_point_geometry(AnalysisEventType event_type) noexcept
+{
+    return event_type == AnalysisEventType::ProtectedAreaEntry ||
+           event_type == AnalysisEventType::ProtectedAreaNearBoundary;
+}
+
 [[nodiscard]] nlohmann::json track_start_time_json(const VesselTrack& track)
 {
     if (track.empty()) {
@@ -60,6 +77,33 @@ void ensure_parent_directory(const std::filesystem::path& output_path)
     }
 
     return nlohmann::json(track.points().back().timestamp);
+}
+
+[[nodiscard]] nlohmann::json optional_string_json(const std::optional<std::string>& value)
+{
+    if (!value) {
+        return nullptr;
+    }
+
+    return nlohmann::json(*value);
+}
+
+[[nodiscard]] nlohmann::json optional_double_json(const std::optional<double>& value)
+{
+    if (!value) {
+        return nullptr;
+    }
+
+    return nlohmann::json(*value);
+}
+
+[[nodiscard]] nlohmann::json optional_geometry_type_json(const std::optional<ProtectedAreaGeometryType>& value)
+{
+    if (!value) {
+        return nullptr;
+    }
+
+    return nlohmann::json(std::string{geometry_type_to_string(*value)});
 }
 
 [[nodiscard]] std::size_t protected_area_entered_count(const ProtectedAreaProximityResult& result)
@@ -156,6 +200,58 @@ void add_protected_area_properties(nlohmann::json& properties, const VesselAnaly
     };
 }
 
+[[nodiscard]] nlohmann::json event_geometry_json(const AnalysisEvent& event)
+{
+    if (prefers_point_geometry(event.event_type) || same_event_coordinate(event.start_coordinate, event.end_coordinate)) {
+        return nlohmann::json{
+            {"type", "Point"},
+            {"coordinates", coordinate_json(event.start_coordinate)},
+        };
+    }
+
+    return nlohmann::json{
+        {"type", "LineString"},
+        {"coordinates",
+         nlohmann::json::array({
+             coordinate_json(event.start_coordinate),
+             coordinate_json(event.end_coordinate),
+         })},
+    };
+}
+
+[[nodiscard]] nlohmann::json event_properties_json(const AnalysisEvent& event)
+{
+    return nlohmann::json{
+        {"feature_type", "analysis_event"},
+        {"event_id", event.event_id},
+        {"event_type", std::string{analysis_event_type_to_string(event.event_type)}},
+        {"severity", std::string{analysis_event_severity_to_string(event.severity)}},
+        {"vessel_id", event.vessel_id},
+        {"start_time", event.start_time},
+        {"end_time", event.end_time},
+        {"duration_hours", event.duration_hours},
+        {"start_point_index", event.start_point_index},
+        {"end_point_index", event.end_point_index},
+        {"point_count", event.point_count},
+        {"area_name", optional_string_json(event.area_name)},
+        {"area_geometry_type", optional_geometry_type_json(event.area_geometry_type)},
+        {"gap_hours", optional_double_json(event.gap_hours)},
+        {"max_turning_angle_deg", optional_double_json(event.max_turning_angle_deg)},
+        {"mean_speed_knots", optional_double_json(event.mean_speed_knots)},
+        {"distance_to_boundary_km", optional_double_json(event.distance_to_boundary_km)},
+        {"message", event.message},
+    };
+}
+
+[[nodiscard]] nlohmann::json event_feature_json(const AnalysisEvent& event)
+{
+    return nlohmann::json{
+        {"type", "Feature"},
+        {"geometry", event_geometry_json(event)},
+        {"properties", event_properties_json(event)},
+    };
+}
+
 } // namespace
 
 void write_geojson_report(
@@ -171,6 +267,12 @@ void write_geojson_report(
             continue;
         }
         features.push_back(vessel_track_feature_json(track, reports));
+    }
+
+    for (const auto& report : reports) {
+        for (const auto& event : report.events) {
+            features.push_back(event_feature_json(event));
+        }
     }
 
     const nlohmann::json root{

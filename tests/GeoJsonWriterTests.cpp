@@ -106,10 +106,47 @@ oceanwatchai::VesselAnalysisReport make_report()
         .explanations = {"entered GeoJSON Reserve"},
     };
 
+    std::vector<oceanwatchai::AnalysisEvent> events{
+        oceanwatchai::AnalysisEvent{
+            .event_id = "FV-GEOJSON-001:AIS_GAP:0:1",
+            .event_type = oceanwatchai::AnalysisEventType::AISGap,
+            .severity = oceanwatchai::AnalysisEventSeverity::Medium,
+            .vessel_id = "FV-GEOJSON-001",
+            .start_time = "2026-06-16T05:00:00Z",
+            .end_time = "2026-06-16T06:00:00Z",
+            .duration_hours = 1.0,
+            .start_point_index = 0,
+            .end_point_index = 1,
+            .point_count = 2,
+            .start_coordinate = oceanwatchai::GeoCoordinate{.latitude = 51.5120, .longitude = 1.4220},
+            .end_coordinate = oceanwatchai::GeoCoordinate{.latitude = 51.5000, .longitude = 1.4500},
+            .gap_hours = 1.0,
+            .message = "AIS gap of 1.0 hours detected.",
+        },
+        oceanwatchai::AnalysisEvent{
+            .event_id = "FV-GEOJSON-001:PROTECTED_AREA_ENTRY:0:0:GeoJSON Reserve",
+            .event_type = oceanwatchai::AnalysisEventType::ProtectedAreaEntry,
+            .severity = oceanwatchai::AnalysisEventSeverity::High,
+            .vessel_id = "FV-GEOJSON-001",
+            .start_time = "2026-06-16T05:00:00Z",
+            .end_time = "2026-06-16T05:00:00Z",
+            .duration_hours = 0.0,
+            .start_point_index = 0,
+            .end_point_index = 0,
+            .point_count = 1,
+            .start_coordinate = oceanwatchai::GeoCoordinate{.latitude = 51.5120, .longitude = 1.4220},
+            .end_coordinate = oceanwatchai::GeoCoordinate{.latitude = 51.5120, .longitude = 1.4220},
+            .area_name = std::string{"GeoJSON Reserve"},
+            .area_geometry_type = oceanwatchai::ProtectedAreaGeometryType::MultiPolygon,
+            .message = "Vessel entered protected area GeoJSON Reserve.",
+        },
+    };
+
     return oceanwatchai::VesselAnalysisReport{
         .features = std::move(features),
         .risk_score = std::move(risk),
         .protected_area_result = std::move(protected_area),
+        .events = std::move(events),
     };
 }
 
@@ -131,7 +168,7 @@ TEST_CASE("GeoJSON writer creates vessel track FeatureCollection")
 
     CHECK(root["type"] == "FeatureCollection");
     REQUIRE(root["features"].is_array());
-    REQUIRE(root["features"].size() == 1);
+    REQUIRE(root["features"].size() == 3);
 
     const auto& feature = root["features"][0];
     CHECK(feature["type"] == "Feature");
@@ -149,6 +186,35 @@ TEST_CASE("GeoJSON writer creates vessel track FeatureCollection")
     REQUIRE(feature["geometry"]["coordinates"].size() == 2);
     CHECK(feature["geometry"]["coordinates"][0][0].get<double>() == Catch::Approx(1.4220));
     CHECK(feature["geometry"]["coordinates"][0][1].get<double>() == Catch::Approx(51.5120));
+
+    const auto& gap_event = root["features"][1];
+    CHECK(gap_event["type"] == "Feature");
+    CHECK(gap_event["properties"]["feature_type"] == "analysis_event");
+    CHECK(gap_event["properties"]["event_id"] == "FV-GEOJSON-001:AIS_GAP:0:1");
+    CHECK(gap_event["properties"]["event_type"] == "AIS_GAP");
+    CHECK(gap_event["properties"]["severity"] == "Medium");
+    CHECK(gap_event["properties"]["vessel_id"] == "FV-GEOJSON-001");
+    CHECK(gap_event["properties"]["message"] == "AIS gap of 1.0 hours detected.");
+    CHECK(gap_event["properties"]["gap_hours"].get<double>() == Catch::Approx(1.0));
+    CHECK(gap_event["properties"]["area_name"].is_null());
+    CHECK(gap_event["properties"]["area_geometry_type"].is_null());
+    CHECK(gap_event["properties"]["mean_speed_knots"].is_null());
+    CHECK(gap_event["geometry"]["type"] == "LineString");
+    REQUIRE(gap_event["geometry"]["coordinates"].size() == 2);
+    CHECK(gap_event["geometry"]["coordinates"][0][0].get<double>() == Catch::Approx(1.4220));
+    CHECK(gap_event["geometry"]["coordinates"][0][1].get<double>() == Catch::Approx(51.5120));
+    CHECK(gap_event["geometry"]["coordinates"][1][0].get<double>() == Catch::Approx(1.4500));
+    CHECK(gap_event["geometry"]["coordinates"][1][1].get<double>() == Catch::Approx(51.5000));
+
+    const auto& entry_event = root["features"][2];
+    CHECK(entry_event["properties"]["feature_type"] == "analysis_event");
+    CHECK(entry_event["properties"]["event_type"] == "PROTECTED_AREA_ENTRY");
+    CHECK(entry_event["properties"]["area_name"] == "GeoJSON Reserve");
+    CHECK(entry_event["properties"]["area_geometry_type"] == "MultiPolygon");
+    CHECK(entry_event["properties"]["gap_hours"].is_null());
+    CHECK(entry_event["geometry"]["type"] == "Point");
+    CHECK(entry_event["geometry"]["coordinates"][0].get<double>() == Catch::Approx(1.4220));
+    CHECK(entry_event["geometry"]["coordinates"][1].get<double>() == Catch::Approx(51.5120));
 
     std::filesystem::remove_all(output_dir);
 }

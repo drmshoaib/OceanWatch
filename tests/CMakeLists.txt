@@ -8,6 +8,11 @@ FetchContent_Declare(
 
 FetchContent_MakeAvailable(Catch2)
 
+if(MSVC)
+    target_compile_options(Catch2 PRIVATE /Z7)
+    target_compile_options(Catch2WithMain PRIVATE /Z7)
+endif()
+
 add_executable(oceanwatchai_tests
     AnalysisConfigTests.cpp
     AnalysisEventTests.cpp
@@ -84,6 +89,7 @@ add_test(
     COMMAND
         "${CMAKE_COMMAND}"
         "-DCLI_EXECUTABLE=$<TARGET_FILE:OceanWatchAI>"
+        "-DSOURCE_DIR=${PROJECT_SOURCE_DIR}"
         "-DTEST_WORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/cli_geojson_output"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/CliGeoJsonIntegrationTest.cmake
 )
