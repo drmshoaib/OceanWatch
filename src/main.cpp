@@ -7,6 +7,7 @@
 #include "oceanwatchai/ReportWriter.hpp"
 #include "oceanwatchai/RiskScoringEngine.hpp"
 #include "oceanwatchai/RunMetadata.hpp"
+#include "oceanwatchai/Version.hpp"
 
 #include <cstdlib>
 #include <exception>
@@ -36,12 +37,13 @@ enum class ExitCode : int {
 
 struct CliOptions {
     bool show_help{};
+    bool show_version{};
     bool fail_on_warnings{};
     std::filesystem::path ais_path;
     std::optional<std::string> run_id;
     std::optional<std::filesystem::path> config_path;
     std::optional<std::filesystem::path> protected_areas_path;
-    std::filesystem::path csv_output_path;
+    std::optional<std::filesystem::path> csv_output_path;
     std::optional<std::filesystem::path> geojson_output_path;
     std::optional<std::filesystem::path> json_output_path;
     std::optional<std::filesystem::path> markdown_output_path;
@@ -53,28 +55,27 @@ struct CliOptions {
     return R"(OceanWatchAI - AIS vessel trajectory risk analysis
 
 Usage:
-  OceanWatchAI.exe --ais <ais.csv> --output <risk_report.csv> [options]
+  OceanWatchAI --ais <ais.csv> [options]
 
 Required:
   --ais <path>                 AIS CSV file with vessel trajectory points.
-  --output <path>              CSV report output path.
 
-Options:
-  --fail-on-warnings           Exit with an error if recoverable warnings are found.
-  --run-id <id>                Optional run identifier for reproducible metadata.
-  --config <path>              Optional JSON analysis config file.
+Optional:
   --protected-areas <path>     Optional protected-area CSV file.
-  --geojson-output <path>      Optional GeoJSON vessel-track output path.
-  --json-output <path>         Optional structured JSON report output path.
-  --markdown-output <path>     Optional Markdown report output path.
-                               Defaults to --output with a .md extension.
-  --text-output <path>         Backward-compatible alias for --markdown-output.
-  -h, --help                   Show this help text.
+  --config <path>              Optional JSON analysis config file.
+  --run-id <id>                Optional run identifier for reproducible metadata.
+  --csv-output <path>          Preferred CSV report output path.
+  --output <path>              Legacy CSV alias retained for compatibility.
+  --markdown-output <path>     Markdown report output path.
+  --text-output <path>         Legacy Markdown alias retained for compatibility.
+  --json-output <path>         Structured JSON report output path.
+  --geojson-output <path>      GeoJSON vessel-track output path.
+  --fail-on-warnings           Exit with an error if recoverable warnings are found.
+  --version                    Show version information and exit.
+  -h, --help                   Show this help text and exit.
 
 Examples:
-  OceanWatchAI.exe --ais data/sample/sample_ais.csv --output reports/risk_report.csv
-  OceanWatchAI.exe --ais data/sample/sample_ais.csv --config configs/default_config.json --output reports/risk_report.csv
-  OceanWatchAI.exe --ais data/sample/sample_ais.csv --protected-areas data/sample/protected_areas.csv --output reports/risk_report.csv
+  OceanWatchAI --ais data/sample/sample_ais.csv --protected-areas data/sample/protected_areas.csv --config configs/default_config.json --csv-output reports/risk_report.csv --markdown-output reports/risk_report.md --json-output reports/risk_report.json --geojson-output reports/tracks.geojson
 )";
 }
 
@@ -91,6 +92,26 @@ Examples:
 
     ++index;
     return std::filesystem::path{argv[index]};
+}
+
+void set_csv_output_path(CliOptions& options, std::filesystem::path output_path)
+{
+    if (options.csv_output_path) {
+        throw CliArgumentError{
+            "Only one CSV output path should be supplied; use --csv-output or legacy --output, not both"};
+    }
+
+    options.csv_output_path = std::move(output_path);
+}
+
+void set_markdown_output_path(CliOptions& options, std::filesystem::path output_path)
+{
+    if (options.markdown_output_path) {
+        throw CliArgumentError{
+            "Only one Markdown output path should be supplied; use --markdown-output or legacy --text-output, not both"};
+    }
+
+    options.markdown_output_path = std::move(output_path);
 }
 
 [[nodiscard]] CliOptions parse_args(int argc, char* argv[])
@@ -111,6 +132,8 @@ Examples:
 
         if (arg == "-h" || arg == "--help") {
             options.show_help = true;
+        } else if (arg == "--version") {
+            options.show_version = true;
         } else if (arg == "--fail-on-warnings") {
             options.fail_on_warnings = true;
         } else if (arg == "--ais") {
@@ -121,26 +144,26 @@ Examples:
             options.config_path = require_value(index, argc, argv, arg);
         } else if (arg == "--protected-areas") {
             options.protected_areas_path = require_value(index, argc, argv, arg);
+        } else if (arg == "--csv-output") {
+            set_csv_output_path(options, require_value(index, argc, argv, arg));
         } else if (arg == "--output") {
-            options.csv_output_path = require_value(index, argc, argv, arg);
+            set_csv_output_path(options, require_value(index, argc, argv, arg));
         } else if (arg == "--geojson-output") {
             options.geojson_output_path = require_value(index, argc, argv, arg);
         } else if (arg == "--json-output") {
             options.json_output_path = require_value(index, argc, argv, arg);
-        } else if (arg == "--markdown-output" || arg == "--text-output") {
-            options.markdown_output_path = require_value(index, argc, argv, arg);
+        } else if (arg == "--markdown-output") {
+            set_markdown_output_path(options, require_value(index, argc, argv, arg));
+        } else if (arg == "--text-output") {
+            set_markdown_output_path(options, require_value(index, argc, argv, arg));
         } else {
             throw CliArgumentError{"Unknown argument: " + std::string{arg}};
         }
     }
 
-    if (!options.show_help) {
+    if (!options.show_help && !options.show_version) {
         if (options.ais_path.empty()) {
             throw CliArgumentError{"Missing required option --ais"};
-        }
-
-        if (options.csv_output_path.empty()) {
-            throw CliArgumentError{"Missing required option --output"};
         }
     }
 
@@ -217,6 +240,10 @@ int main(int argc, char* argv[])
             std::cout << usage_text();
             return EXIT_SUCCESS;
         }
+        if (options.show_version) {
+            std::cout << "OceanWatchAI " << oceanwatchai::OCEANWATCHAI_VERSION << '\n';
+            return EXIT_SUCCESS;
+        }
 
         const auto config = options.config_path
                                 ? oceanwatchai::load_analysis_config_json(*options.config_path)
@@ -240,8 +267,10 @@ int main(int argc, char* argv[])
 
         const auto reports =
             analyse_vessels(ais_data.tracks, protected_areas, options.protected_areas_path.has_value(), config);
-        const auto markdown_report_path =
-            options.markdown_output_path.value_or(default_markdown_report_path(options.csv_output_path));
+        std::optional<std::filesystem::path> markdown_report_path = options.markdown_output_path;
+        if (!markdown_report_path && options.csv_output_path) {
+            markdown_report_path = default_markdown_report_path(*options.csv_output_path);
+        }
         const auto valid_rows = ais_data.point_count();
         const auto run_metadata = oceanwatchai::make_run_metadata(oceanwatchai::RunMetadataInput{
             .run_id = options.run_id,
@@ -267,8 +296,12 @@ int main(int argc, char* argv[])
             .run_metadata = run_metadata,
         };
 
-        oceanwatchai::write_csv_report(options.csv_output_path, reports);
-        oceanwatchai::write_markdown_report(markdown_report_path, metadata, reports);
+        if (options.csv_output_path) {
+            oceanwatchai::write_csv_report(*options.csv_output_path, reports);
+        }
+        if (markdown_report_path) {
+            oceanwatchai::write_markdown_report(*markdown_report_path, metadata, reports);
+        }
         if (options.json_output_path) {
             oceanwatchai::write_json_report(
                 *options.json_output_path,
@@ -283,8 +316,12 @@ int main(int argc, char* argv[])
         }
 
         std::cout << "Analysed " << reports.size() << " vessels from " << ais_data.point_count() << " AIS points.\n";
-        std::cout << "CSV report: " << options.csv_output_path.string() << '\n';
-        std::cout << "Markdown report: " << markdown_report_path.string() << '\n';
+        if (options.csv_output_path) {
+            std::cout << "CSV report: " << options.csv_output_path->string() << '\n';
+        }
+        if (markdown_report_path) {
+            std::cout << "Markdown report: " << markdown_report_path->string() << '\n';
+        }
         if (options.json_output_path) {
             std::cout << "JSON report: " << options.json_output_path->string() << '\n';
         }

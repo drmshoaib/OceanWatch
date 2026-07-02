@@ -251,6 +251,7 @@ C++ is a good fit for this prototype because maritime trajectory analysis can be
 
 - [System architecture](docs/system_architecture.md)
 - [Configuration](docs/configuration.md)
+- [CLI reference](docs/cli_reference.md)
 - [JSON output](docs/json_output.md)
 - [GeoJSON output](docs/geojson_output.md)
 - [Geospatial methods](docs/geospatial_methods.md)
@@ -285,7 +286,7 @@ From the project root:
 .\out\build\ninja-debug\OceanWatchAI.exe `
   --ais data\sample\sample_ais.csv `
   --protected-areas data\sample\protected_areas.csv `
-  --output reports\risk_report.csv
+  --csv-output reports\risk_report.csv
 ```
 
 The command writes:
@@ -300,7 +301,7 @@ To run with the checked-in default JSON configuration:
   --ais data\sample\sample_ais.csv `
   --protected-areas data\sample\protected_areas.csv `
   --config configs\default_config.json `
-  --output reports\risk_report.csv
+  --csv-output reports\risk_report.csv
 ```
 
 To choose the Markdown path explicitly:
@@ -309,7 +310,7 @@ To choose the Markdown path explicitly:
 .\out\build\ninja-debug\OceanWatchAI.exe `
   --ais data\sample\sample_ais.csv `
   --protected-areas data\sample\protected_areas.csv `
-  --output reports\risk_report.csv `
+  --csv-output reports\risk_report.csv `
   --markdown-output reports\risk_report.md
 ```
 
@@ -319,7 +320,7 @@ To also write structured JSON for backend/API/dashboard integration:
 .\out\build\ninja-debug\OceanWatchAI.exe `
   --ais data\sample\sample_ais.csv `
   --protected-areas data\sample\protected_areas.csv `
-  --output reports\risk_report.csv `
+  --csv-output reports\risk_report.csv `
   --json-output reports\risk_report.json
 ```
 
@@ -329,9 +330,11 @@ To also write GeoJSON vessel tracks for map visualisation:
 .\out\build\ninja-debug\OceanWatchAI.exe `
   --ais data\sample\sample_ais.csv `
   --protected-areas data\sample\protected_areas.csv `
-  --output reports\risk_report.csv `
+  --csv-output reports\risk_report.csv `
   --geojson-output reports\vessel_tracks.geojson
 ```
+
+`--output` remains a legacy alias for `--csv-output`, and `--text-output` remains a legacy alias for `--markdown-output`.
 
 For help:
 

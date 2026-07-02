@@ -81,3 +81,13 @@ add_test(
         "-DTEST_WORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/cli_geojson_output"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/CliGeoJsonIntegrationTest.cmake
 )
+
+add_test(
+    NAME cli_stability
+    COMMAND
+        "${CMAKE_COMMAND}"
+        "-DCLI_EXECUTABLE=$<TARGET_FILE:OceanWatchAI>"
+        "-DSOURCE_DIR=${PROJECT_SOURCE_DIR}"
+        "-DTEST_WORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/cli_stability"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/CliStabilityIntegrationTest.cmake
+)
