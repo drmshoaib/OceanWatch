@@ -1,6 +1,6 @@
 # System Architecture
 
-OceanWatchAI is a C++20 CLI analysis engine built from small, testable modules. Phase 1 hardening keeps ingestion, validation, feature extraction, scoring, protected-area proximity, metadata, and report writing separated so the engine can be called from scripts now and from a backend/API later.
+OceanWatchAI is a C++20 CLI analysis engine built from small, testable modules. Phase 1 and Phase 2 hardening keep ingestion, validation, feature extraction, scoring, protected-area proximity, metadata, and report writing separated so the engine can be called from scripts now and from a backend/API later.
 
 ## Current Pipeline
 
@@ -42,7 +42,7 @@ Combines feature values into component scores, an explainable `0-100` risk score
 
 `ProtectedAreaProximityAnalyzer`
 
-Checks tracks against simple circular protected areas. It estimates time inside and near protected areas and generates proximity explanations. Full polygon boundaries are deferred.
+Checks tracks against CSV circular protected areas or GeoJSON Polygon/MultiPolygon protected areas. It estimates time inside and near protected areas, carries geometry type into summary outputs, and generates proximity explanations.
 
 `RunMetadata`
 
@@ -68,11 +68,13 @@ AIS input columns:
 vessel_id,timestamp,latitude,longitude,speed_knots,course_deg
 ```
 
-Protected-area input columns:
+Protected-area CSV input columns:
 
 ```text
 name,centre_latitude,centre_longitude,radius_km
 ```
+
+Protected-area GeoJSON input must be a FeatureCollection with Polygon or MultiPolygon features.
 
 ## Design Boundaries
 
@@ -80,5 +82,6 @@ name,centre_latitude,centre_longitude,radius_km
 - Deterministic, explainable scoring for analyst triage.
 - Recoverable AIS row issues become structured warnings.
 - Reference-data and config errors are fatal.
-- Protected areas use circular approximations, not legal polygon boundaries.
-- No backend API, frontend dashboard, live AIS streaming, or production ML anomaly model is included in Phase 1.
+- Protected-area polygon analysis uses lightweight geometry, not legal-grade geospatial processing.
+- Output GeoJSON emits vessel tracks and protected-area summary properties, not protected-area polygon layers.
+- No backend API, frontend dashboard, live AIS streaming, or production ML anomaly model is included.

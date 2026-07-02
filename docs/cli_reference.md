@@ -40,3 +40,9 @@ When a CSV path is supplied and no Markdown path is supplied, OceanWatchAI prese
 ```powershell
 OceanWatchAI --ais data/sample/sample_ais.csv --protected-areas data/sample/protected_areas.csv --config configs/default_config.json --csv-output reports/risk_report.csv --markdown-output reports/risk_report.md --json-output reports/risk_report.json --geojson-output reports/tracks.geojson
 ```
+
+GeoJSON Polygon/MultiPolygon protected areas use the same flag:
+
+```powershell
+OceanWatchAI --ais data/sample/sample_ais.csv --protected-areas data/sample/protected_areas.geojson --config configs/default_config.json --csv-output reports/risk_report.csv --markdown-output reports/risk_report.md --json-output reports/risk_report.json --geojson-output reports/tracks.geojson
+```

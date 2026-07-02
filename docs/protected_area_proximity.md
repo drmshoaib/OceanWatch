@@ -20,6 +20,8 @@ Supported extensions:
 
 Malformed protected-area reference data is treated as a file-level error. This differs from AIS trajectory rows, where malformed operational records can be skipped with warnings.
 
+GeoJSON protected-area names are selected from `properties.name`, then `properties.id`, then Feature-level `id`, and finally a generated name such as `area_001`.
+
 ## Entry And Near-Zone Checks
 
 For circular areas, an AIS point is inside when its Haversine distance from the area centre is less than or equal to `radius_km`.
@@ -52,6 +54,13 @@ Polygon inside checks use lightweight ray casting. Polygon boundary distance use
 Protected-area polygons are input-only for now. Output GeoJSON still contains vessel tracks and protected-area summary properties, not protected-area polygon features.
 
 JSON protected-area visit summaries and Markdown protected-area summaries include the source geometry type for each area: `Circle`, `Polygon`, or `MultiPolygon`. Vessel-track GeoJSON properties include a `protected_area_geometry_types` list for the protected-area results associated with that vessel.
+
+Other known limitations:
+
+- segment-polygon intersection is not implemented yet
+- antimeridian-crossing polygons are not handled yet
+- no legal or regulatory interpretation is provided
+- live AIS streaming is not implemented
 
 ## Loitering Explanations
 

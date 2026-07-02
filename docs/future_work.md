@@ -4,9 +4,10 @@ OceanWatchAI is currently a transparent AIS trajectory analysis prototype. The n
 
 ## Geospatial Accuracy
 
-- Replace circular protected areas with polygon boundaries.
+- Add protected-area polygon layer output for map workflows.
 - Add support for EEZs, marine protected areas, port zones, and seasonal closures.
 - Use robust line-polygon intersection for time-inside estimates.
+- Add antimeridian-aware polygon handling.
 - Support geodesic calculations where boundary precision matters.
 
 ## AIS Data Handling

@@ -14,7 +14,8 @@ The Catch2 test executable validates the reusable engine code directly:
 - `RiskScoringEngineTests`: deterministic component scoring, configurable weights, risk bands, explanations, and invalid feature validation.
 - `AnalysisConfigTests`: JSON config parsing, defaults, validation, weights, thresholds, and risk-band ordering.
 - `RunMetadataTests`: generated/provided run IDs, UTC timestamp shape, software version, config hash, and metadata counters.
-- `ProtectedAreaProximityTests`: protected-area CSV loading, inside/near detection, timing summaries, and invalid configuration.
+- `ProtectedAreaProximityTests`: protected-area CSV loading, polygon-aware inside/near detection, timing summaries, geometry-type propagation, and invalid configuration.
+- `ProtectedAreaGeoJsonLoaderTests` and `PolygonGeometryTests`: GeoJSON Polygon/MultiPolygon loading, coordinate conversion, ring validation, holes, point-in-polygon checks, and approximate boundary distance.
 - `ReportWriterTests`, `JsonReportWriterTests`, and `GeoJsonWriterTests`: CSV/Markdown output, JSON schema, GeoJSON FeatureCollection output, directory creation, and writer error handling.
 - `StatisticalAnomalyDetectorTests`: z-score detection, robust median absolute deviation, leave-one-out fleet scoring, and route-anomaly integration.
 
@@ -26,7 +27,11 @@ CTest script tests run the built executable and verify user-facing behaviour:
 - structured warning handling and `--fail-on-warnings`
 - JSON output and metadata propagation
 - GeoJSON output and coordinate ordering
+- CSV and GeoJSON protected-area inputs through `--protected-areas`
+- protected-area geometry-type output in JSON, Markdown, and vessel-track GeoJSON
 - stable CLI flags, `--version`, `--help`, and legacy aliases
+
+`cli_protected_areas` is the Phase 2 protected-area integration test. It verifies that CSV circle inputs still work, GeoJSON Polygon/MultiPolygon inputs work through the same CLI flag, malformed protected-area reference data fails clearly, and protected-area geometry types appear in generated outputs.
 
 ### Phase 1 End-To-End Test
 
@@ -42,7 +47,7 @@ The test checks process success, non-empty human-readable reports, valid JSON/Ge
 
 ## Windows Test Command
 
-This is the full Windows command sequence used for Phase 1 validation:
+This is the full Windows command sequence used for Phase 1 and Phase 2 validation:
 
 ```powershell
 $env:Path = 'C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin;' + $env:Path

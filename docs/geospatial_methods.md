@@ -63,12 +63,21 @@ Calculates reported speed delta over elapsed hours.
 
 Calculates the minimal heading change between consecutive course headings.
 
-## Protected-Area Approximation
+## Protected-Area Geometry
 
-Protected areas are currently represented as circles:
+Protected areas can be represented as CSV circles:
 
 ```text
 centre_latitude, centre_longitude, radius_km
 ```
 
-This is intentionally simple. Real protected areas are usually polygons with legal definitions, seasonal changes, and jurisdictional nuance. The circular approximation is documented and testable, but it should be replaced with polygon geometry before operational use.
+They can also be represented as GeoJSON Polygon or MultiPolygon features through `--protected-areas <path>`. GeoJSON coordinates are read in `[longitude, latitude]` order and converted internally to latitude/longitude coordinates.
+
+Polygon containment uses ray casting. Boundary distance uses a lightweight local equirectangular approximation around the point and polygon latitude. This is suitable for MVP proximity screening, but it is not a replacement for legal-grade geospatial processing.
+
+Current limitations:
+
+- endpoint approximation is used for time inside and near protected areas
+- segment-polygon intersection is not implemented yet
+- antimeridian handling is not implemented yet
+- protected-area polygon layers are not emitted in output GeoJSON yet

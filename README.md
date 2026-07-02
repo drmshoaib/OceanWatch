@@ -8,7 +8,7 @@
 
 OceanWatchAI is a C++20 maritime intelligence MVP engine that analyses AIS vessel trajectory data and produces explainable suspicious-behaviour risk reports relevant to illegal fishing detection.
 
-The project focuses on transparent data engineering and deterministic scoring rather than black-box prediction. It ingests AIS CSV files, groups records into vessel tracks, computes configurable movement features, evaluates configurable rule-based risk indicators, optionally checks proximity to simple protected-area definitions, and writes CSV, Markdown, JSON, and GeoJSON outputs suitable for review, backend integration, or map visualisation.
+The project focuses on transparent data engineering and deterministic scoring rather than black-box prediction. It ingests AIS CSV files, groups records into vessel tracks, computes configurable movement features, evaluates configurable rule-based risk indicators, optionally checks proximity to protected areas defined as CSV circles or GeoJSON Polygon/MultiPolygon boundaries, and writes CSV, Markdown, JSON, and GeoJSON outputs suitable for review, backend integration, or map visualisation.
 
 ## Why This Matters
 
@@ -36,6 +36,12 @@ This project is intentionally scoped to AIS trajectory data. It does not process
 Phase 1 hardening is complete. OceanWatchAI is now a hardened CLI analysis engine that can be called from scripts, jobs, or a future backend service. It is suitable as the analysis core behind a FastAPI service or dashboard workflow, but it is not yet a full web application, live AIS service, or analyst UI.
 
 Current engine capabilities include AIS CSV ingestion, configurable feature extraction, configurable deterministic risk scoring, protected-area proximity, structured warnings, run metadata and provenance, and CSV, Markdown, JSON, and GeoJSON outputs.
+
+## Phase 2 Status
+
+Phase 2 polygon protected-area support is complete for the CLI engine. The existing `--protected-areas <path>` flag accepts CSV circular areas and GeoJSON Polygon/MultiPolygon areas. CSV remains supported for backward compatibility with Phase 1 workflows, while GeoJSON polygon input is recommended for realistic protected-area analysis.
+
+Polygon analysis uses lightweight internal geometry suitable for triage and dashboard integration. Legal-grade geospatial processing, regulatory interpretation, segment-polygon intersection timing, and protected-area polygon map layers are still deferred. Output GeoJSON currently emits vessel tracks and protected-area summary properties, not protected-area polygon layers.
 
 ## Visual Overview
 
@@ -138,17 +144,19 @@ flowchart LR
     S --> C["Critical<br/>75 <= score <= 100"]
 ```
 
-### Protected-Area Prototype
+### Protected-Area Proximity
 
 ```mermaid
 flowchart TB
-    P["AIS point"] --> D["Haversine distance to area centre"]
-    A["Circular protected area<br/>centre + radius_km"] --> D
-    D --> I{"distance <= radius?"}
-    I -->|yes| IN["Inside protected area"]
-    I -->|no| N{"distance <= radius + buffer?"}
-    N -->|yes| NEAR["Near protected area"]
-    N -->|no| OUT["Outside proximity zone"]
+    A["Protected-area input"] --> B{"File type"}
+    B -->|CSV| C["Circle<br/>centre + radius_km"]
+    B -->|GeoJSON| D["Polygon or MultiPolygon"]
+    P["AIS point"] --> E["Inside and near-zone checks"]
+    C --> E
+    D --> E
+    E --> IN["Inside protected area"]
+    E --> NEAR["Near protected area"]
+    E --> OUT["Outside proximity zone"]
 ```
 
 ### CI And Test Coverage
@@ -177,7 +185,7 @@ flowchart TD
     D --> E["RiskScoringEngine"]
     D -. optional fleet baseline .-> F["StatisticalAnomalyDetector"]
     F -. optional route-anomaly score .-> E
-    G["Protected Areas CSV"] --> H["ProtectedAreaProximityAnalyzer"]
+    G["Protected Areas CSV or GeoJSON"] --> H["ProtectedAreaProximityAnalyzer"]
     C --> H
     E --> I["ReportWriter"]
     H --> I
@@ -205,6 +213,8 @@ Protected-area input:
 name,centre_latitude,centre_longitude,radius_km
 Thames Estuary Conservation Zone,51.5200,1.4300,6.0
 ```
+
+GeoJSON protected-area input is also supported through `data/sample/protected_areas.geojson` and is recommended when realistic Polygon or MultiPolygon boundaries are available.
 
 ## Example Output
 
@@ -308,10 +318,10 @@ The command writes:
 - `reports/risk_report.csv`
 - `reports/risk_report.md`
 
-Preferred full Phase 1 command:
+Preferred full command with GeoJSON protected areas:
 
 ```powershell
-OceanWatchAI --ais data/sample/sample_ais.csv --protected-areas data/sample/protected_areas.csv --config configs/default_config.json --run-id demo-run-001 --csv-output reports/risk_report.csv --markdown-output reports/risk_report.md --json-output reports/risk_report.json --geojson-output reports/tracks.geojson
+OceanWatchAI --ais data/sample/sample_ais.csv --protected-areas data/sample/protected_areas.geojson --config configs/default_config.json --run-id demo-run-001 --csv-output reports/risk_report.csv --markdown-output reports/risk_report.md --json-output reports/risk_report.json --geojson-output reports/tracks.geojson
 ```
 
 To run with the checked-in default JSON configuration:
@@ -324,7 +334,7 @@ To run with the checked-in default JSON configuration:
   --csv-output reports\risk_report.csv
 ```
 
-`--protected-areas` accepts `.csv` circle definitions and `.geojson` / `.json` Polygon or MultiPolygon FeatureCollections.
+`--protected-areas` accepts `.csv` circle definitions and `.geojson` / `.json` Polygon or MultiPolygon FeatureCollections. CSV protected-area files remain supported for backward compatibility. GeoJSON polygon files are recommended for realistic protected-area analysis. Output GeoJSON currently contains vessel tracks and protected-area summary properties; it does not emit protected-area polygon layers yet.
 
 To choose the Markdown path explicitly:
 
@@ -390,7 +400,7 @@ For help:
 src/             Implementation files and CLI entry point
 include/         Public headers
 tests/           Catch2 unit tests
-data/sample/     Small AIS and protected-area CSV fixtures
+data/sample/     Small AIS and protected-area CSV/GeoJSON fixtures
 docs/            Architecture and methods documentation
 configs/         Runtime analysis configuration defaults
 ```
@@ -399,6 +409,11 @@ configs/         Runtime analysis configuration defaults
 
 - AIS data can be missing, spoofed, delayed, or intentionally disabled.
 - Protected-area polygon distance checks use lightweight approximate geometry, not legal/survey-grade geodesics.
+- Protected-area timing uses endpoint approximation; segment-polygon intersection is not implemented yet.
+- Antimeridian-crossing polygons are not handled yet.
+- Output GeoJSON does not emit protected-area polygon layers yet.
+- OceanWatchAI does not provide legal or regulatory interpretation of protected-area activity.
+- Live AIS streaming is not implemented.
 - The route anomaly component is a lightweight statistical/proxy signal, not a trained behavioural model.
 - The CLI currently uses the default route-anomaly proxy; z-score/MAD anomaly scoring is available as a library module.
 - The system does not use satellite imagery, radar, weather, ownership records, licensing records, or catch documentation.

@@ -1,28 +1,123 @@
 # Phase 2 Polygon Protected Areas
 
-Phase 2 adds support for real protected-area boundaries while preserving the Phase 1 CSV circle workflow.
+Phase 2 adds polygon-capable protected-area analysis to the OceanWatchAI CLI engine while preserving the Phase 1 CSV circle workflow.
 
-## Current Capability
+## Phase 2 Status
 
-- `--protected-areas <path>` accepts `.csv`, `.geojson`, and `.json`.
-- CSV files load the original centre/radius circle model.
-- GeoJSON files load FeatureCollections with Polygon and MultiPolygon features.
-- GeoJSON coordinates are read in standard `[longitude, latitude]` order.
-- Polygon holes are supported.
-- Malformed protected-area reference data is fatal.
+Polygon protected-area analysis is now supported by the CLI through the existing `--protected-areas <path>` flag. The engine can load CSV circular areas or GeoJSON Polygon/MultiPolygon boundaries, analyse vessel proximity, and carry the protected-area geometry type into JSON, Markdown, and vessel-track GeoJSON summaries.
 
-## Output Behaviour
+This is still lightweight geospatial processing for analyst triage. Legal-grade boundary analysis, regulatory interpretation, and production GIS workflows are deferred.
 
-CSV output is unchanged. Markdown, JSON, and vessel-track GeoJSON protected-area summaries include the protected-area geometry type so analysts can see whether a result came from a circle, Polygon, or MultiPolygon reference area.
+## Supported Input Formats
 
-Protected-area polygons are not emitted as GeoJSON features yet. A separate map-layer export can be added later.
+The protected-area file type is selected by extension:
 
-## Geometry Approach
+- `.csv`: circular protected areas using centre latitude, centre longitude, and radius in kilometres.
+- `.geojson`: GeoJSON FeatureCollection with Polygon or MultiPolygon features.
+- `.json`: GeoJSON FeatureCollection with Polygon or MultiPolygon features.
 
-Polygon containment uses lightweight ray casting. Near-zone distance uses an approximate local equirectangular projection to the polygon boundary. Segment-polygon intersection is not implemented yet; time inside and near protected areas still uses the existing endpoint approximation.
+CSV support remains for backward compatibility with Phase 1 sample workflows. GeoJSON polygon input is recommended for realistic protected-area analysis.
 
-## Limitations
+## GeoJSON Requirements
 
-- Polygon distance is approximate, not legal/survey-grade geodesic measurement.
-- No protected-area polygon output layer yet.
-- No segment-boundary intersection timing yet.
+GeoJSON protected-area files must use a FeatureCollection root:
+
+```json
+{
+  "type": "FeatureCollection",
+  "features": []
+}
+```
+
+Each feature must have:
+
+- `type`: `Feature`
+- `geometry.type`: `Polygon` or `MultiPolygon`
+- `geometry.coordinates`: valid GeoJSON coordinates
+
+Polygon rings use standard GeoJSON coordinate order:
+
+```json
+[longitude, latitude]
+```
+
+OceanWatchAI converts these to its internal coordinate order:
+
+```text
+latitude, longitude
+```
+
+Polygon exterior rings and holes are supported. MultiPolygon features are stored as one protected area containing multiple polygons.
+
+## Name Fallback Rules
+
+Protected-area names are selected in this order:
+
+1. `properties.name`
+2. `properties.id`
+3. Feature-level `id`
+4. generated names such as `area_001`
+
+Generated names are deterministic for the loaded file order.
+
+## Analysis Semantics
+
+For circular areas:
+
+- inside means the AIS point is within `radius_km` of the centre point
+- near means outside the circle but within `radius_km + near_buffer_km`
+
+For Polygon and MultiPolygon areas:
+
+- inside means the AIS point is inside the polygonal area and not inside a hole
+- near means outside the polygon but within `near_buffer_km` of the polygon boundary
+
+The default near buffer is configured by `protected_area.near_buffer_km` in `configs/default_config.json`.
+
+## Time Approximation
+
+Time inside and near protected areas uses the existing endpoint approximation:
+
+- both segment endpoints inside: count the full segment duration
+- one endpoint inside: count half the segment duration
+- neither endpoint inside: count zero
+
+The same approach is used for near-zone time. Segment-polygon intersection is not implemented yet.
+
+## Output Fields
+
+CSV output is unchanged.
+
+JSON protected-area visit summaries include `geometry_type` with one of:
+
+- `Circle`
+- `Polygon`
+- `MultiPolygon`
+
+Markdown protected-area summaries include the geometry type in readable text, for example:
+
+```text
+Area: Thames Estuary Polygon Reserve (Polygon)
+```
+
+Vessel-track GeoJSON properties include `protected_area_geometry_types`, a list of geometry types used by that vessel's protected-area summary.
+
+Output GeoJSON still emits vessel-track LineString features and protected-area summary properties only. It does not emit protected-area polygon layers yet.
+
+## Known Limitations
+
+- Boundary distance uses a lightweight local equirectangular approximation.
+- Time inside and near uses endpoint approximation.
+- Segment-polygon intersection is not implemented yet.
+- Antimeridian handling is not implemented yet.
+- Protected-area polygon layers are not emitted in output GeoJSON yet.
+- The engine does not provide legal or regulatory interpretation.
+- Live AIS streaming is not implemented.
+
+## Next Steps
+
+- Add optional protected-area polygon layer export for mapping workflows.
+- Improve time estimates with segment-polygon intersection.
+- Add antimeridian-aware geometry handling if global datasets require it.
+- Evaluate a production GIS dependency only if legal-grade geospatial accuracy becomes a requirement.
+- Integrate the CLI engine into a backend/API and dashboard workflow.
