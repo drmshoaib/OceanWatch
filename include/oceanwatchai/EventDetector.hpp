@@ -13,6 +13,9 @@ public:
     explicit EventDetector(const AnalysisConfig& config);
 
     [[nodiscard]] std::vector<AnalysisEvent> detect_events(const VesselTrack& track) const;
+    [[nodiscard]] std::vector<AnalysisEvent> detect_events(
+        const VesselTrack& track,
+        const std::vector<ProtectedArea>& protected_areas) const;
 
 private:
     AnalysisConfig config_;
@@ -21,5 +24,9 @@ private:
 [[nodiscard]] std::vector<AnalysisEvent> detect_analysis_events(
     const VesselTrack& track,
     const AnalysisConfig& config);
+[[nodiscard]] std::vector<AnalysisEvent> detect_analysis_events(
+    const VesselTrack& track,
+    const AnalysisConfig& config,
+    const std::vector<ProtectedArea>& protected_areas);
 
 } // namespace oceanwatchai

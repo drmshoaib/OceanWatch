@@ -7,6 +7,7 @@
 #include <stdexcept>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace {
 
@@ -34,6 +35,60 @@ oceanwatchai::VesselTrack make_track(std::initializer_list<oceanwatchai::AISPoin
         track.add_point(std::move(point));
     }
     return track;
+}
+
+oceanwatchai::ProtectedAreaRing square_ring(
+    double min_latitude,
+    double min_longitude,
+    double max_latitude,
+    double max_longitude)
+{
+    return oceanwatchai::ProtectedAreaRing{
+        .coordinates = {
+            oceanwatchai::GeoCoordinate{.latitude = min_latitude, .longitude = min_longitude},
+            oceanwatchai::GeoCoordinate{.latitude = min_latitude, .longitude = max_longitude},
+            oceanwatchai::GeoCoordinate{.latitude = max_latitude, .longitude = max_longitude},
+            oceanwatchai::GeoCoordinate{.latitude = max_latitude, .longitude = min_longitude},
+            oceanwatchai::GeoCoordinate{.latitude = min_latitude, .longitude = min_longitude},
+        },
+    };
+}
+
+oceanwatchai::ProtectedArea circle_area()
+{
+    return oceanwatchai::ProtectedArea{
+        .name = "Circle Reserve",
+        .centre_latitude = 0.0,
+        .centre_longitude = 0.0,
+        .radius_km = 2.0,
+    };
+}
+
+oceanwatchai::ProtectedArea polygon_area()
+{
+    return oceanwatchai::ProtectedArea{
+        .name = "Polygon Reserve",
+        .geometry_type = oceanwatchai::ProtectedAreaGeometryType::Polygon,
+        .polygons = {
+            oceanwatchai::ProtectedAreaPolygon{
+                .exterior = square_ring(0.0, 0.0, 1.0, 1.0),
+            },
+        },
+    };
+}
+
+std::vector<oceanwatchai::AnalysisEvent> events_with_type(
+    const std::vector<oceanwatchai::AnalysisEvent>& events,
+    oceanwatchai::AnalysisEventType event_type)
+{
+    std::vector<oceanwatchai::AnalysisEvent> matches;
+    for (const auto& event : events) {
+        if (event.event_type == event_type) {
+            matches.push_back(event);
+        }
+    }
+
+    return matches;
 }
 
 } // namespace
@@ -382,4 +437,227 @@ TEST_CASE("Event detector can emit AIS gap and low-speed events for the same tra
     REQUIRE(events.size() == 2);
     CHECK(events[0].event_type == oceanwatchai::AnalysisEventType::AISGap);
     CHECK(events[1].event_type == oceanwatchai::AnalysisEventType::LowSpeedCluster);
+}
+
+TEST_CASE("Event detector emits protected-area entry events for circle areas")
+{
+    const std::vector<oceanwatchai::ProtectedArea> areas{circle_area()};
+    const auto track = make_track({
+        make_point("2026-06-16T00:00:00Z", 0.0, 0.10),
+        make_point("2026-06-16T00:30:00Z", 0.0, 0.0),
+    });
+
+    const oceanwatchai::EventDetector detector{oceanwatchai::default_analysis_config()};
+    const auto events = detector.detect_events(track, areas);
+    const auto entries = events_with_type(events, oceanwatchai::AnalysisEventType::ProtectedAreaEntry);
+
+    REQUIRE(entries.size() == 1);
+    const auto& event = entries.front();
+    CHECK(event.event_id == "FV-EVENT-001:PROTECTED_AREA_ENTRY:1:1:Circle Reserve");
+    CHECK(event.severity == oceanwatchai::AnalysisEventSeverity::High);
+    CHECK(event.start_point_index == 1);
+    CHECK(event.end_point_index == 1);
+    CHECK(event.point_count == 1);
+    REQUIRE(event.area_name);
+    CHECK(*event.area_name == "Circle Reserve");
+    REQUIRE(event.area_geometry_type);
+    CHECK(*event.area_geometry_type == oceanwatchai::ProtectedAreaGeometryType::Circle);
+}
+
+TEST_CASE("Event detector emits protected-area entry events for polygon areas")
+{
+    const std::vector<oceanwatchai::ProtectedArea> areas{polygon_area()};
+    const auto track = make_track({
+        make_point("2026-06-16T00:00:00Z", 0.5, 1.5),
+        make_point("2026-06-16T00:30:00Z", 0.5, 0.5),
+    });
+
+    const oceanwatchai::EventDetector detector{oceanwatchai::default_analysis_config()};
+    const auto events = detector.detect_events(track, areas);
+    const auto entries = events_with_type(events, oceanwatchai::AnalysisEventType::ProtectedAreaEntry);
+
+    REQUIRE(entries.size() == 1);
+    CHECK(entries.front().start_point_index == 1);
+    REQUIRE(entries.front().area_geometry_type);
+    CHECK(*entries.front().area_geometry_type == oceanwatchai::ProtectedAreaGeometryType::Polygon);
+}
+
+TEST_CASE("Event detector emits entry event when first point starts inside protected area")
+{
+    const std::vector<oceanwatchai::ProtectedArea> areas{circle_area()};
+    const auto track = make_track({
+        make_point("2026-06-16T00:00:00Z", 0.0, 0.0),
+    });
+
+    const oceanwatchai::EventDetector detector{oceanwatchai::default_analysis_config()};
+    const auto events = detector.detect_events(track, areas);
+    const auto entries = events_with_type(events, oceanwatchai::AnalysisEventType::ProtectedAreaEntry);
+
+    REQUIRE(entries.size() == 1);
+    CHECK(entries.front().start_point_index == 0);
+    CHECK(entries.front().end_point_index == 0);
+    CHECK(entries.front().duration_hours == Catch::Approx(0.0));
+}
+
+TEST_CASE("Event detector emits near-boundary clusters for circle areas")
+{
+    const std::vector<oceanwatchai::ProtectedArea> areas{circle_area()};
+    const auto track = make_track({
+        make_point("2026-06-16T00:00:00Z", 0.0, 0.04),
+        make_point("2026-06-16T00:30:00Z", 0.0, 0.04),
+    });
+
+    const oceanwatchai::EventDetector detector{oceanwatchai::default_analysis_config()};
+    const auto events = detector.detect_events(track, areas);
+    const auto near_events = events_with_type(events, oceanwatchai::AnalysisEventType::ProtectedAreaNearBoundary);
+
+    REQUIRE(near_events.size() == 1);
+    const auto& event = near_events.front();
+    CHECK(event.severity == oceanwatchai::AnalysisEventSeverity::Medium);
+    CHECK(event.start_point_index == 0);
+    CHECK(event.end_point_index == 1);
+    REQUIRE(event.distance_to_boundary_km);
+    CHECK(*event.distance_to_boundary_km > 0.0);
+    REQUIRE(event.area_geometry_type);
+    CHECK(*event.area_geometry_type == oceanwatchai::ProtectedAreaGeometryType::Circle);
+}
+
+TEST_CASE("Event detector emits near-boundary clusters for polygon areas")
+{
+    const std::vector<oceanwatchai::ProtectedArea> areas{polygon_area()};
+    const auto track = make_track({
+        make_point("2026-06-16T00:00:00Z", 0.2, 1.02),
+        make_point("2026-06-16T00:30:00Z", 0.8, 1.02),
+    });
+
+    const oceanwatchai::EventDetector detector{oceanwatchai::default_analysis_config()};
+    const auto events = detector.detect_events(track, areas);
+    const auto near_events = events_with_type(events, oceanwatchai::AnalysisEventType::ProtectedAreaNearBoundary);
+
+    REQUIRE(near_events.size() == 1);
+    REQUIRE(near_events.front().area_geometry_type);
+    CHECK(*near_events.front().area_geometry_type == oceanwatchai::ProtectedAreaGeometryType::Polygon);
+    REQUIRE(near_events.front().distance_to_boundary_km);
+    CHECK(*near_events.front().distance_to_boundary_km == Catch::Approx(2.22).margin(0.5));
+}
+
+TEST_CASE("Event detector does not emit protected-area events for far-away points")
+{
+    const std::vector<oceanwatchai::ProtectedArea> areas{polygon_area()};
+    const auto track = make_track({
+        make_point("2026-06-16T00:00:00Z", 0.5, 2.0),
+        make_point("2026-06-16T00:30:00Z", 0.5, 2.1),
+    });
+
+    const oceanwatchai::EventDetector detector{oceanwatchai::default_analysis_config()};
+    const auto events = detector.detect_events(track, areas);
+
+    CHECK(events_with_type(events, oceanwatchai::AnalysisEventType::ProtectedAreaEntry).empty());
+    CHECK(events_with_type(events, oceanwatchai::AnalysisEventType::ProtectedAreaNearBoundary).empty());
+    CHECK(events_with_type(events, oceanwatchai::AnalysisEventType::LowSpeedInsideProtectedArea).empty());
+    CHECK(events_with_type(events, oceanwatchai::AnalysisEventType::AISGapNearProtectedArea).empty());
+}
+
+TEST_CASE("Event detector emits low-speed inside protected-area events")
+{
+    const std::vector<oceanwatchai::ProtectedArea> areas{polygon_area()};
+    const auto track = make_track({
+        make_point("2026-06-16T00:00:00Z", 0.2, 0.2, 2.0),
+        make_point("2026-06-16T00:30:00Z", 0.4, 0.4, 3.0),
+    });
+
+    const oceanwatchai::EventDetector detector{oceanwatchai::default_analysis_config()};
+    const auto events = detector.detect_events(track, areas);
+    const auto low_speed_inside =
+        events_with_type(events, oceanwatchai::AnalysisEventType::LowSpeedInsideProtectedArea);
+
+    REQUIRE(low_speed_inside.size() == 1);
+    const auto& event = low_speed_inside.front();
+    CHECK(event.severity == oceanwatchai::AnalysisEventSeverity::High);
+    REQUIRE(event.mean_speed_knots);
+    CHECK(*event.mean_speed_knots == Catch::Approx(2.5));
+    REQUIRE(event.area_name);
+    CHECK(*event.area_name == "Polygon Reserve");
+}
+
+TEST_CASE("Event detector does not emit low-speed inside event for low-speed points outside polygon")
+{
+    const std::vector<oceanwatchai::ProtectedArea> areas{polygon_area()};
+    const auto track = make_track({
+        make_point("2026-06-16T00:00:00Z", 0.5, 2.0, 2.0),
+        make_point("2026-06-16T00:30:00Z", 0.5, 2.1, 3.0),
+    });
+
+    const oceanwatchai::EventDetector detector{oceanwatchai::default_analysis_config()};
+    const auto events = detector.detect_events(track, areas);
+
+    CHECK(events_with_type(events, oceanwatchai::AnalysisEventType::LowSpeedInsideProtectedArea).empty());
+}
+
+TEST_CASE("Event detector emits AIS gap near protected-area events")
+{
+    const std::vector<oceanwatchai::ProtectedArea> areas{circle_area()};
+    const auto track = make_track({
+        make_point("2026-06-16T00:00:00Z", 0.0, 0.04),
+        make_point("2026-06-16T03:00:00Z", 0.0, 0.04),
+    });
+
+    const oceanwatchai::EventDetector detector{oceanwatchai::default_analysis_config()};
+    const auto events = detector.detect_events(track, areas);
+    const auto gap_near = events_with_type(events, oceanwatchai::AnalysisEventType::AISGapNearProtectedArea);
+
+    REQUIRE(gap_near.size() == 1);
+    const auto& event = gap_near.front();
+    CHECK(event.severity == oceanwatchai::AnalysisEventSeverity::High);
+    CHECK(event.start_point_index == 0);
+    CHECK(event.end_point_index == 1);
+    REQUIRE(event.gap_hours);
+    CHECK(*event.gap_hours == Catch::Approx(3.0));
+    REQUIRE(event.area_geometry_type);
+    CHECK(*event.area_geometry_type == oceanwatchai::ProtectedAreaGeometryType::Circle);
+}
+
+TEST_CASE("Event detector assigns critical severity to severe AIS gaps near protected areas")
+{
+    const std::vector<oceanwatchai::ProtectedArea> areas{circle_area()};
+    const auto track = make_track({
+        make_point("2026-06-16T00:00:00Z", 0.0, 0.04),
+        make_point("2026-06-16T06:00:00Z", 0.0, 0.04),
+    });
+
+    const oceanwatchai::EventDetector detector{oceanwatchai::default_analysis_config()};
+    const auto events = detector.detect_events(track, areas);
+    const auto gap_near = events_with_type(events, oceanwatchai::AnalysisEventType::AISGapNearProtectedArea);
+
+    REQUIRE(gap_near.size() == 1);
+    CHECK(gap_near.front().severity == oceanwatchai::AnalysisEventSeverity::Critical);
+}
+
+TEST_CASE("Event detector does not emit AIS gap near event for gaps far from protected areas")
+{
+    const std::vector<oceanwatchai::ProtectedArea> areas{circle_area()};
+    const auto track = make_track({
+        make_point("2026-06-16T00:00:00Z", 0.0, 0.20),
+        make_point("2026-06-16T03:00:00Z", 0.0, 0.20),
+    });
+
+    const oceanwatchai::EventDetector detector{oceanwatchai::default_analysis_config()};
+    const auto events = detector.detect_events(track, areas);
+
+    REQUIRE(events_with_type(events, oceanwatchai::AnalysisEventType::AISGap).size() == 1);
+    CHECK(events_with_type(events, oceanwatchai::AnalysisEventType::AISGapNearProtectedArea).empty());
+}
+
+TEST_CASE("Event detector protected-area overload still works without protected areas")
+{
+    const auto track = make_track({
+        make_point("2026-06-16T00:00:00Z"),
+        make_point("2026-06-16T03:00:00Z"),
+    });
+
+    const oceanwatchai::EventDetector detector{oceanwatchai::default_analysis_config()};
+    const auto events = detector.detect_events(track, {});
+
+    REQUIRE(events.size() == 1);
+    CHECK(events.front().event_type == oceanwatchai::AnalysisEventType::AISGap);
 }
