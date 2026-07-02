@@ -94,6 +94,7 @@ oceanwatchai::VesselAnalysisReport make_report()
         .visits = {
             oceanwatchai::ProtectedAreaVisit{
                 .area_name = "GeoJSON Reserve",
+                .geometry_type = oceanwatchai::ProtectedAreaGeometryType::MultiPolygon,
                 .time_inside_hours = 1.5,
                 .time_near_hours = 0.25,
                 .points_inside = 2,
@@ -139,6 +140,9 @@ TEST_CASE("GeoJSON writer creates vessel track FeatureCollection")
     CHECK(feature["properties"]["risk_score"].get<double>() == Catch::Approx(76.0));
     CHECK(feature["properties"]["risk_band"] == "Critical");
     CHECK(feature["properties"]["protected_area_total_time_inside_hours"].get<double>() == Catch::Approx(1.5));
+    REQUIRE(feature["properties"]["protected_area_geometry_types"].is_array());
+    REQUIRE(feature["properties"]["protected_area_geometry_types"].size() == 1);
+    CHECK(feature["properties"]["protected_area_geometry_types"][0] == "MultiPolygon");
 
     CHECK(feature["geometry"]["type"] == "LineString");
     REQUIRE(feature["geometry"]["coordinates"].is_array());

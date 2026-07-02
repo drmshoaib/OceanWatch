@@ -55,6 +55,7 @@ oceanwatchai::VesselAnalysisReport make_report()
         .visits = {
             oceanwatchai::ProtectedAreaVisit{
                 .area_name = "Comma, Reserve",
+                .geometry_type = oceanwatchai::ProtectedAreaGeometryType::Circle,
                 .time_inside_hours = 1.5,
                 .time_near_hours = 0.5,
                 .points_inside = 2,
@@ -113,6 +114,8 @@ TEST_CASE("Report writer creates compact CSV and GitHub Markdown reports")
           std::string::npos);
     CHECK(markdown.find("## Top Suspicious Vessels") != std::string::npos);
     CHECK(markdown.find("| 1 | FV-REPORT-001 | 76.00 | Critical |") != std::string::npos);
+    CHECK(markdown.find("## Protected-Area Summaries") != std::string::npos);
+    CHECK(markdown.find("- Area: Comma, Reserve (Circle)") != std::string::npos);
     CHECK(markdown.find("## High-Risk Explanations") != std::string::npos);
     CHECK(markdown.find("### FV-REPORT-001") != std::string::npos);
     CHECK(markdown.find("- quoted \"risk\", explanation") != std::string::npos);

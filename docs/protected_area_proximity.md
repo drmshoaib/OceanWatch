@@ -51,6 +51,8 @@ Polygon inside checks use lightweight ray casting. Polygon boundary distance use
 
 Protected-area polygons are input-only for now. Output GeoJSON still contains vessel tracks and protected-area summary properties, not protected-area polygon features.
 
+JSON protected-area visit summaries and Markdown protected-area summaries include the source geometry type for each area: `Circle`, `Polygon`, or `MultiPolygon`. Vessel-track GeoJSON properties include a `protected_area_geometry_types` list for the protected-area results associated with that vessel.
+
 ## Loitering Explanations
 
 The analyzer emits explanations when:

@@ -19,6 +19,7 @@ public:
 
 struct ProtectedAreaVisit {
     std::string area_name;
+    ProtectedAreaGeometryType geometry_type{ProtectedAreaGeometryType::Circle};
     double time_inside_hours{};
     double time_near_hours{};
     std::size_t points_inside{};

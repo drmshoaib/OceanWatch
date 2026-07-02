@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <fstream>
 #include <iomanip>
+#include <ostream>
 #include <stdexcept>
 #include <string_view>
 
@@ -120,6 +121,41 @@ void ensure_parent_directory(const std::filesystem::path& output_path)
             report.protected_area_result->explanations.end());
     }
     return explanations;
+}
+
+[[nodiscard]] bool has_protected_area_summaries(const std::vector<VesselAnalysisReport>& reports)
+{
+    return std::any_of(reports.begin(), reports.end(), [](const VesselAnalysisReport& report) {
+        return report.protected_area_result && !report.protected_area_result->visits.empty();
+    });
+}
+
+void write_markdown_protected_area_summaries(
+    std::ostream& output,
+    const std::vector<VesselAnalysisReport>& reports)
+{
+    if (!has_protected_area_summaries(reports)) {
+        return;
+    }
+
+    output << "\n## Protected-Area Summaries\n\n";
+    for (const auto& report : reports) {
+        if (!report.protected_area_result || report.protected_area_result->visits.empty()) {
+            continue;
+        }
+
+        output << "### " << markdown_escape(report.risk_score.vessel_id) << "\n\n";
+        for (const auto& visit : report.protected_area_result->visits) {
+            output << "- Area: " << markdown_escape(visit.area_name) << " ("
+                   << geometry_type_to_string(visit.geometry_type) << ")"
+                   << " - inside " << visit.time_inside_hours << " h"
+                   << ", near " << visit.time_near_hours << " h"
+                   << ", points inside " << visit.points_inside
+                   << ", points near " << visit.points_near
+                   << ", entered " << (visit.entered ? "yes" : "no") << "\n";
+        }
+        output << '\n';
+    }
 }
 
 template <typename Value>
@@ -260,6 +296,8 @@ void write_markdown_report(
                << " |\n";
     }
 
+    write_markdown_protected_area_summaries(output, sorted_reports);
+
     output << "\n## High-Risk Explanations\n\n";
     if (high_risk_count == 0) {
         output << "No vessels reached the High or Critical risk bands in this run.\n";
@@ -281,7 +319,7 @@ void write_markdown_report(
 
     output << "\n## Limitations\n\n";
     output << "- AIS timestamps are treated as UTC ISO-8601 strings.\n";
-    output << "- Protected areas are approximated as circles, not legal polygon boundaries.\n";
+    output << "- Protected-area geometry uses lightweight approximations and is not a legal boundary determination.\n";
     output << "- Protected-area score is report-only and is not currently part of the risk total.\n";
     output << "- Anomaly score reflects the current route-anomaly component or proxy, depending on pipeline input.\n";
     output << "- Rule-based scores are deterministic prototype indicators, not enforcement-grade classifications.\n";

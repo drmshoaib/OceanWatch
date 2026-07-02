@@ -56,6 +56,82 @@ function(run_cli_failure case_name expected_code expected_text)
     endif()
 endfunction()
 
+function(require_visit_geometry_type json_report expected_geometry_type case_name)
+    string(JSON vessel_count LENGTH "${json_report}" vessels)
+    if(vessel_count EQUAL 0)
+        message(FATAL_ERROR "${case_name}: JSON report did not contain any vessels")
+    endif()
+
+    math(EXPR last_vessel_index "${vessel_count} - 1")
+    set(found_geometry_type FALSE)
+    foreach(vessel_index RANGE 0 ${last_vessel_index})
+        string(JSON summary_type TYPE "${json_report}" vessels ${vessel_index} protected_area_summary)
+        if(summary_type STREQUAL "OBJECT")
+            string(JSON visit_count LENGTH "${json_report}" vessels ${vessel_index} protected_area_summary visits)
+            if(visit_count GREATER 0)
+                math(EXPR last_visit_index "${visit_count} - 1")
+                foreach(visit_index RANGE 0 ${last_visit_index})
+                    string(
+                        JSON
+                        geometry_type
+                        GET
+                        "${json_report}"
+                        vessels
+                        ${vessel_index}
+                        protected_area_summary
+                        visits
+                        ${visit_index}
+                        geometry_type
+                    )
+                    if(geometry_type STREQUAL expected_geometry_type)
+                        set(found_geometry_type TRUE)
+                    endif()
+                endforeach()
+            endif()
+        endif()
+    endforeach()
+
+    if(NOT found_geometry_type)
+        message(FATAL_ERROR "${case_name}: did not find protected-area geometry_type '${expected_geometry_type}'")
+    endif()
+endfunction()
+
+function(require_geojson_property_geometry_type geojson_report expected_geometry_type case_name)
+    string(JSON feature_count LENGTH "${geojson_report}" features)
+    if(feature_count EQUAL 0)
+        message(FATAL_ERROR "${case_name}: GeoJSON report did not contain any features")
+    endif()
+
+    math(EXPR last_feature_index "${feature_count} - 1")
+    set(found_geometry_type FALSE)
+    foreach(feature_index RANGE 0 ${last_feature_index})
+        string(JSON type_count LENGTH "${geojson_report}" features ${feature_index} properties protected_area_geometry_types)
+        if(type_count GREATER 0)
+            math(EXPR last_type_index "${type_count} - 1")
+            foreach(type_index RANGE 0 ${last_type_index})
+                string(
+                    JSON
+                    geometry_type
+                    GET
+                    "${geojson_report}"
+                    features
+                    ${feature_index}
+                    properties
+                    protected_area_geometry_types
+                    ${type_index}
+                )
+                if(geometry_type STREQUAL expected_geometry_type)
+                    set(found_geometry_type TRUE)
+                endif()
+            endforeach()
+        endif()
+    endforeach()
+
+    if(NOT found_geometry_type)
+        message(FATAL_ERROR "${case_name}: did not find GeoJSON property geometry type '${expected_geometry_type}'")
+    endif()
+endfunction()
+
 file(REMOVE_RECURSE "${TEST_WORK_DIR}")
 file(MAKE_DIRECTORY "${TEST_WORK_DIR}")
 
@@ -63,6 +139,7 @@ set(sample_ais "${SOURCE_DIR}/data/sample/sample_ais.csv")
 set(sample_csv_areas "${SOURCE_DIR}/data/sample/protected_areas.csv")
 set(sample_geojson_areas "${SOURCE_DIR}/data/sample/protected_areas.geojson")
 set(default_config "${SOURCE_DIR}/configs/default_config.json")
+set(csv_json "${TEST_WORK_DIR}/csv/report.json")
 
 run_cli_success(
     "CLI protected-area CSV run"
@@ -71,8 +148,11 @@ run_cli_success(
     --config "${default_config}"
     --csv-output "${TEST_WORK_DIR}/csv/report.csv"
     --markdown-output "${TEST_WORK_DIR}/csv/report.md"
-    --json-output "${TEST_WORK_DIR}/csv/report.json"
+    --json-output "${csv_json}"
 )
+
+file(READ "${csv_json}" csv_json_report)
+require_visit_geometry_type("${csv_json_report}" "Circle" "CLI protected-area CSV run")
 
 set(geojson_csv "${TEST_WORK_DIR}/geojson/report.csv")
 set(geojson_markdown "${TEST_WORK_DIR}/geojson/report.md")
@@ -131,11 +211,25 @@ if(protected_area_source_position EQUAL -1)
     message(FATAL_ERROR "Markdown report did not include the protected-area source")
 endif()
 
+string(FIND "${markdown_report}" "Area: Thames Estuary Polygon Reserve (Polygon)" polygon_markdown_position)
+if(polygon_markdown_position EQUAL -1)
+    message(FATAL_ERROR "Markdown report did not include protected-area Polygon geometry type")
+endif()
+
+string(FIND "${markdown_report}" "Area: North Sea MultiPolygon Reserve (MultiPolygon)" multipolygon_markdown_position)
+if(multipolygon_markdown_position EQUAL -1)
+    message(FATAL_ERROR "Markdown report did not include protected-area MultiPolygon geometry type")
+endif()
+
 file(READ "${geojson_tracks}" geojson_report)
 string(JSON entered_count GET "${geojson_report}" features 0 properties protected_area_entered_count)
 if(NOT entered_count GREATER 0)
     message(FATAL_ERROR "GeoJSON vessel-track properties did not include protected-area entry results")
 endif()
+require_visit_geometry_type("${json_report}" "Polygon" "CLI protected-area GeoJSON run")
+require_visit_geometry_type("${json_report}" "MultiPolygon" "CLI protected-area GeoJSON run")
+require_geojson_property_geometry_type("${geojson_report}" "Polygon" "CLI protected-area GeoJSON run")
+require_geojson_property_geometry_type("${geojson_report}" "MultiPolygon" "CLI protected-area GeoJSON run")
 
 set(unsupported_path "${TEST_WORK_DIR}/protected_areas.txt")
 file(WRITE "${unsupported_path}" "not a supported protected-area format\n")

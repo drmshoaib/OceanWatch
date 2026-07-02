@@ -13,7 +13,7 @@ Phase 2 adds support for real protected-area boundaries while preserving the Pha
 
 ## Output Behaviour
 
-No output schemas change in this step. CSV, Markdown, JSON, and vessel-track GeoJSON outputs keep their existing protected-area summary fields.
+CSV output is unchanged. Markdown, JSON, and vessel-track GeoJSON protected-area summaries include the protected-area geometry type so analysts can see whether a result came from a circle, Polygon, or MultiPolygon reference area.
 
 Protected-area polygons are not emitted as GeoJSON features yet. A separate map-layer export can be added later.
 

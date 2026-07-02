@@ -37,10 +37,10 @@ Each vessel with at least two valid AIS points is emitted as a `LineString` feat
 - `properties.end_time`
 - risk and feature properties such as `risk_score`, `risk_band`, `total_distance_km`, `average_speed_knots`, `max_gap_hours`, `low_speed_fraction`, `turning_fraction`, `loitering_score`, and `suspicious_manoeuvre_score`
 
-If protected-area analysis is enabled, vessel-track properties include simple protected-area summary values such as total inside/near hours and entered-area count.
+If protected-area analysis is enabled, vessel-track properties include simple protected-area summary values such as total inside/near hours, entered-area count, explanations, and `protected_area_geometry_types`. Geometry types are reported as `Circle`, `Polygon`, or `MultiPolygon`.
 
 Tracks with fewer than two valid points are omitted from GeoJSON because a valid `LineString` requires at least two positions.
 
 ## Deferred
 
-Event-level point features such as AIS-gap markers, low-speed points, high-turning points, and protected-area inside/near observations are deferred to a later event-detection step. Full protected-area polygons are also out of scope for this output.
+Event-level point features such as AIS-gap markers, low-speed points, high-turning points, and protected-area inside/near observations are deferred to a later event-detection step. Full protected-area polygon geometry output is also out of scope for this output.

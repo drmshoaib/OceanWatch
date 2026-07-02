@@ -349,6 +349,7 @@ ProtectedAreaProximityResult ProtectedAreaProximityAnalyzer::analyze_track(
     for (const auto& area : areas) {
         ProtectedAreaVisit visit{
             .area_name = area.name,
+            .geometry_type = area.geometry_type,
         };
 
         for (const auto& point : points) {

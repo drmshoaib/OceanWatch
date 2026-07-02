@@ -28,6 +28,8 @@ The root object contains:
 
 Optional paths and optional hashes are emitted as `null` when absent.
 
+Protected-area visit summaries include `area_name`, `geometry_type`, inside/near time, point counts, entry status, and explanations. `geometry_type` is one of `Circle`, `Polygon`, or `MultiPolygon`.
+
 ## Notes
 
 The JSON report uses the same deterministic analysis results as the CSV and Markdown outputs. It does not include GeoJSON geometry or event-level detections yet.

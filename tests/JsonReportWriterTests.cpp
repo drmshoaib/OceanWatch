@@ -80,6 +80,7 @@ oceanwatchai::VesselAnalysisReport make_report()
         .visits = {
             oceanwatchai::ProtectedAreaVisit{
                 .area_name = "JSON Reserve",
+                .geometry_type = oceanwatchai::ProtectedAreaGeometryType::Polygon,
                 .time_inside_hours = 1.5,
                 .time_near_hours = 0.25,
                 .points_inside = 2,
@@ -162,6 +163,8 @@ TEST_CASE("JSON report writer creates structured machine-readable output")
     CHECK(
         root["vessels"][0]["protected_area_summary"]["total_time_inside_hours"].get<double>() ==
         Catch::Approx(1.5));
+    CHECK(root["vessels"][0]["protected_area_summary"]["visits"][0]["area_name"] == "JSON Reserve");
+    CHECK(root["vessels"][0]["protected_area_summary"]["visits"][0]["geometry_type"] == "Polygon");
 
     REQUIRE(root["warnings"].is_array());
     REQUIRE(root["warnings"].size() == 1);

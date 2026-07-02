@@ -216,6 +216,7 @@ TEST_CASE("Protected area analyzer estimates time inside and near protected area
     REQUIRE(result.visits.size() == 1);
     const auto& visit = result.visits.front();
     CHECK(visit.area_name == "Equator Reserve");
+    CHECK(visit.geometry_type == oceanwatchai::ProtectedAreaGeometryType::Circle);
     CHECK(visit.entered);
     CHECK(visit.points_inside == 2);
     CHECK(visit.points_near == 2);
@@ -244,6 +245,7 @@ TEST_CASE("Protected area analyzer uses endpoint time approximation for polygon 
     REQUIRE(result.visits.size() == 1);
     const auto& visit = result.visits.front();
     CHECK(visit.area_name == "Polygon Reserve");
+    CHECK(visit.geometry_type == oceanwatchai::ProtectedAreaGeometryType::Polygon);
     CHECK(visit.entered);
     CHECK(visit.points_inside == 2);
     CHECK(visit.points_near == 2);

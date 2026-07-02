@@ -1,9 +1,11 @@
 #include "oceanwatchai/GeoJsonWriter.hpp"
 
+#include <algorithm>
 #include <fstream>
 #include <nlohmann/json.hpp>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace oceanwatchai {
 namespace {
@@ -71,12 +73,26 @@ void ensure_parent_directory(const std::filesystem::path& output_path)
     return count;
 }
 
+[[nodiscard]] nlohmann::json protected_area_geometry_types_json(const ProtectedAreaProximityResult& result)
+{
+    std::vector<std::string> geometry_types;
+    for (const auto& visit : result.visits) {
+        const auto geometry_type = std::string{geometry_type_to_string(visit.geometry_type)};
+        if (std::find(geometry_types.begin(), geometry_types.end(), geometry_type) == geometry_types.end()) {
+            geometry_types.push_back(geometry_type);
+        }
+    }
+
+    return geometry_types;
+}
+
 void add_protected_area_properties(nlohmann::json& properties, const VesselAnalysisReport& report)
 {
     if (!report.protected_area_result) {
         properties["protected_area_total_time_inside_hours"] = nullptr;
         properties["protected_area_total_time_near_hours"] = nullptr;
         properties["protected_area_entered_count"] = nullptr;
+        properties["protected_area_geometry_types"] = nullptr;
         return;
     }
 
@@ -84,6 +100,7 @@ void add_protected_area_properties(nlohmann::json& properties, const VesselAnaly
     properties["protected_area_total_time_inside_hours"] = result.total_time_inside_hours();
     properties["protected_area_total_time_near_hours"] = result.total_time_near_hours();
     properties["protected_area_entered_count"] = protected_area_entered_count(result);
+    properties["protected_area_geometry_types"] = protected_area_geometry_types_json(result);
     properties["protected_area_explanations"] = result.explanations;
 }
 

@@ -168,6 +168,7 @@ void ensure_parent_directory(const std::filesystem::path& output_path)
     for (const auto& visit : result.visits) {
         visits.push_back({
             {"area_name", visit.area_name},
+            {"geometry_type", geometry_type_to_string(visit.geometry_type)},
             {"time_inside_hours", visit.time_inside_hours},
             {"time_near_hours", visit.time_near_hours},
             {"points_inside", visit.points_inside},
