@@ -92,10 +92,47 @@ oceanwatchai::VesselAnalysisReport make_report()
         .explanations = {"entered JSON Reserve"},
     };
 
+    std::vector<oceanwatchai::AnalysisEvent> events{
+        oceanwatchai::AnalysisEvent{
+            .event_id = "FV-JSON-001:AIS_GAP:0:1",
+            .event_type = oceanwatchai::AnalysisEventType::AISGap,
+            .severity = oceanwatchai::AnalysisEventSeverity::Medium,
+            .vessel_id = "FV-JSON-001",
+            .start_time = "2026-06-16T05:00:00Z",
+            .end_time = "2026-06-16T06:00:00Z",
+            .duration_hours = 1.0,
+            .start_point_index = 0,
+            .end_point_index = 1,
+            .point_count = 2,
+            .start_coordinate = oceanwatchai::GeoCoordinate{.latitude = 51.5120, .longitude = 1.4220},
+            .end_coordinate = oceanwatchai::GeoCoordinate{.latitude = 51.5000, .longitude = 1.4500},
+            .gap_hours = 1.0,
+            .message = "AIS gap of 1.0 hours detected.",
+        },
+        oceanwatchai::AnalysisEvent{
+            .event_id = "FV-JSON-001:PROTECTED_AREA_ENTRY:0:0:JSON Reserve",
+            .event_type = oceanwatchai::AnalysisEventType::ProtectedAreaEntry,
+            .severity = oceanwatchai::AnalysisEventSeverity::High,
+            .vessel_id = "FV-JSON-001",
+            .start_time = "2026-06-16T05:00:00Z",
+            .end_time = "2026-06-16T05:00:00Z",
+            .duration_hours = 0.0,
+            .start_point_index = 0,
+            .end_point_index = 0,
+            .point_count = 1,
+            .start_coordinate = oceanwatchai::GeoCoordinate{.latitude = 51.5120, .longitude = 1.4220},
+            .end_coordinate = oceanwatchai::GeoCoordinate{.latitude = 51.5120, .longitude = 1.4220},
+            .area_name = std::string{"JSON Reserve"},
+            .area_geometry_type = oceanwatchai::ProtectedAreaGeometryType::Polygon,
+            .message = "Vessel entered protected area JSON Reserve.",
+        },
+    };
+
     return oceanwatchai::VesselAnalysisReport{
         .features = std::move(features),
         .risk_score = std::move(risk),
         .protected_area_result = std::move(protected_area),
+        .events = std::move(events),
     };
 }
 
@@ -148,6 +185,7 @@ TEST_CASE("JSON report writer creates structured machine-readable output")
     REQUIRE(root.contains("run_metadata"));
     REQUIRE(root.contains("config"));
     REQUIRE(root.contains("vessels"));
+    REQUIRE(root.contains("events"));
     REQUIRE(root.contains("warnings"));
     REQUIRE(root.contains("summary"));
 
@@ -160,11 +198,32 @@ TEST_CASE("JSON report writer creates structured machine-readable output")
     CHECK(root["vessels"][0]["risk_score"].get<double>() == Catch::Approx(76.0));
     CHECK(root["vessels"][0]["risk_band"] == "Critical");
     CHECK(root["vessels"][0]["risk_components"]["ais_gap"].get<double>() == Catch::Approx(50.0));
+    CHECK(root["vessels"][0]["event_count"] == 2);
+    REQUIRE(root["vessels"][0]["event_ids"].is_array());
+    REQUIRE(root["vessels"][0]["event_ids"].size() == 2);
+    CHECK(root["vessels"][0]["event_ids"][0] == "FV-JSON-001:AIS_GAP:0:1");
     CHECK(
         root["vessels"][0]["protected_area_summary"]["total_time_inside_hours"].get<double>() ==
         Catch::Approx(1.5));
     CHECK(root["vessels"][0]["protected_area_summary"]["visits"][0]["area_name"] == "JSON Reserve");
     CHECK(root["vessels"][0]["protected_area_summary"]["visits"][0]["geometry_type"] == "Polygon");
+
+    REQUIRE(root["events"].is_array());
+    REQUIRE(root["events"].size() == 2);
+    CHECK(root["events"][0]["event_id"] == "FV-JSON-001:AIS_GAP:0:1");
+    CHECK(root["events"][0]["event_type"] == "AIS_GAP");
+    CHECK(root["events"][0]["severity"] == "Medium");
+    CHECK(root["events"][0]["vessel_id"] == "FV-JSON-001");
+    CHECK(root["events"][0]["start_coordinate"]["latitude"].get<double>() == Catch::Approx(51.5120));
+    CHECK(root["events"][0]["end_coordinate"]["longitude"].get<double>() == Catch::Approx(1.4500));
+    CHECK(root["events"][0]["gap_hours"].get<double>() == Catch::Approx(1.0));
+    CHECK(root["events"][0]["area_name"].is_null());
+    CHECK(root["events"][0]["area_geometry_type"].is_null());
+    CHECK(root["events"][0]["mean_speed_knots"].is_null());
+    CHECK(root["events"][1]["event_type"] == "PROTECTED_AREA_ENTRY");
+    CHECK(root["events"][1]["area_name"] == "JSON Reserve");
+    CHECK(root["events"][1]["area_geometry_type"] == "Polygon");
+    CHECK(root["events"][1]["gap_hours"].is_null());
 
     REQUIRE(root["warnings"].is_array());
     REQUIRE(root["warnings"].size() == 1);
@@ -176,6 +235,46 @@ TEST_CASE("JSON report writer creates structured machine-readable output")
     CHECK(root["summary"]["warning_count"] == 1);
     CHECK(root["summary"]["highest_risk_score"].get<double>() == Catch::Approx(76.0));
     CHECK(root["summary"]["highest_risk_band"] == "Critical");
+    CHECK(root["summary"]["event_count"] == 2);
+
+    std::filesystem::remove_all(output_dir);
+}
+
+TEST_CASE("JSON report writer emits empty event structures when no events are present")
+{
+    const auto output_dir = std::filesystem::temp_directory_path() / "oceanwatchai_json_report_writer_no_events_tests";
+    std::filesystem::remove_all(output_dir);
+    const auto json_path = output_dir / "risk_report.json";
+
+    const std::vector<oceanwatchai::VesselTrack> tracks{make_track()};
+    auto report = make_report();
+    report.events.clear();
+    const std::vector<oceanwatchai::VesselAnalysisReport> reports{std::move(report)};
+    const std::vector<oceanwatchai::CsvWarning> warnings;
+    const oceanwatchai::RunMetadata metadata{
+        .run_id = "json-writer-no-events-test",
+        .generated_at = "2026-07-02T12:00:00Z",
+        .software_version = "0.1.0",
+        .command_line_arguments = {"OceanWatchAI.exe", "--json-output", "risk_report.json"},
+        .ais_input_file = "data/sample/sample_ais.csv",
+        .vessel_count = 1,
+    };
+
+    oceanwatchai::write_json_report(
+        json_path,
+        metadata,
+        oceanwatchai::default_analysis_config(),
+        tracks,
+        reports,
+        warnings);
+
+    const auto root = nlohmann::json::parse(read_file(json_path));
+    REQUIRE(root["events"].is_array());
+    CHECK(root["events"].empty());
+    CHECK(root["vessels"][0]["event_count"] == 0);
+    REQUIRE(root["vessels"][0]["event_ids"].is_array());
+    CHECK(root["vessels"][0]["event_ids"].empty());
+    CHECK(root["summary"]["event_count"] == 0);
 
     std::filesystem::remove_all(output_dir);
 }

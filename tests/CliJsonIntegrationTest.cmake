@@ -8,6 +8,10 @@ if(NOT DEFINED TEST_WORK_DIR)
     message(FATAL_ERROR "TEST_WORK_DIR is required")
 endif()
 
+if(NOT DEFINED SOURCE_DIR)
+    message(FATAL_ERROR "SOURCE_DIR is required")
+endif()
+
 function(run_cli_success case_name)
     execute_process(
         COMMAND "${CLI_EXECUTABLE}" ${ARGN}
@@ -118,9 +122,60 @@ if(risk_band STREQUAL "")
     message(FATAL_ERROR "JSON vessel risk_band was empty")
 endif()
 
+string(JSON root_event_count LENGTH "${json_report}" events)
+if(root_event_count LESS 1)
+    message(FATAL_ERROR "JSON root events array was empty; expected event evidence")
+endif()
+
+string(JSON vessel_event_count GET "${json_report}" vessels 0 event_count)
+if(vessel_event_count LESS 1)
+    message(FATAL_ERROR "JSON vessel event_count was ${vessel_event_count}; expected at least one event")
+endif()
+
+string(JSON vessel_event_ids_count LENGTH "${json_report}" vessels 0 event_ids)
+if(vessel_event_ids_count LESS 1)
+    message(FATAL_ERROR "JSON vessel event_ids array was empty")
+endif()
+
+string(JSON summary_event_count GET "${json_report}" summary event_count)
+if(summary_event_count LESS 1)
+    message(FATAL_ERROR "JSON summary event_count was ${summary_event_count}; expected at least one event")
+endif()
+
 string(JSON summary_vessel_count GET "${json_report}" summary vessel_count)
 if(NOT summary_vessel_count EQUAL 1)
     message(FATAL_ERROR "JSON summary vessel_count was ${summary_vessel_count}, expected 1")
+endif()
+
+set(sample_json_path "${TEST_WORK_DIR}/nested/sample_geojson_protected_area_report.json")
+run_cli_success(
+    "CLI JSON output with sample GeoJSON protected areas"
+    --ais "${SOURCE_DIR}/data/sample/sample_ais.csv"
+    --protected-areas "${SOURCE_DIR}/data/sample/protected_areas.geojson"
+    --run-id "cli-json-sample-protected-areas"
+    --json-output "${sample_json_path}"
+)
+
+file(READ "${sample_json_path}" sample_json_report)
+string(JSON sample_event_count LENGTH "${sample_json_report}" events)
+if(sample_event_count LESS 1)
+    message(FATAL_ERROR "Sample GeoJSON protected-area run did not produce any events")
+endif()
+
+set(found_protected_area_event FALSE)
+math(EXPR sample_last_event_index "${sample_event_count} - 1")
+foreach(event_index RANGE 0 ${sample_last_event_index})
+    string(JSON event_type GET "${sample_json_report}" events ${event_index} event_type)
+    if(event_type STREQUAL "PROTECTED_AREA_ENTRY" OR
+       event_type STREQUAL "PROTECTED_AREA_NEAR_BOUNDARY" OR
+       event_type STREQUAL "LOW_SPEED_INSIDE_PROTECTED_AREA" OR
+       event_type STREQUAL "AIS_GAP_NEAR_PROTECTED_AREA")
+        set(found_protected_area_event TRUE)
+    endif()
+endforeach()
+
+if(NOT found_protected_area_event)
+    message(FATAL_ERROR "Sample GeoJSON protected-area run did not produce a protected-area event")
 endif()
 
 set(unwritable_json_path "${TEST_WORK_DIR}/json_directory")

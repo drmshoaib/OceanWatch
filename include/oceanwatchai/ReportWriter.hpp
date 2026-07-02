@@ -1,5 +1,6 @@
 #pragma once
 
+#include "oceanwatchai/AnalysisEvent.hpp"
 #include "oceanwatchai/AnalysisConfig.hpp"
 #include "oceanwatchai/ProtectedAreaProximity.hpp"
 #include "oceanwatchai/RiskScoringEngine.hpp"
@@ -23,6 +24,7 @@ struct VesselAnalysisReport {
     TrackFeatures features;
     RiskScoreResult risk_score;
     std::optional<ProtectedAreaProximityResult> protected_area_result;
+    std::vector<AnalysisEvent> events;
 };
 
 struct ReportMetadata {

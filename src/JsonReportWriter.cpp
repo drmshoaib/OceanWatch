@@ -49,6 +49,24 @@ void ensure_parent_directory(const std::filesystem::path& output_path)
     return nlohmann::json(*value);
 }
 
+[[nodiscard]] nlohmann::json optional_double_json(const std::optional<double>& value)
+{
+    if (!value) {
+        return nullptr;
+    }
+
+    return nlohmann::json(*value);
+}
+
+[[nodiscard]] nlohmann::json optional_geometry_type_json(const std::optional<ProtectedAreaGeometryType>& value)
+{
+    if (!value) {
+        return nullptr;
+    }
+
+    return nlohmann::json(std::string{geometry_type_to_string(*value)});
+}
+
 [[nodiscard]] nlohmann::json run_metadata_json(const RunMetadata& metadata)
 {
     return nlohmann::json{
@@ -109,6 +127,48 @@ void ensure_parent_directory(const std::filesystem::path& output_path)
              {"near_score_per_hour", config.protected_area.near_score_per_hour},
          }},
     };
+}
+
+[[nodiscard]] nlohmann::json coordinate_json(const GeoCoordinate& coordinate)
+{
+    return nlohmann::json{
+        {"latitude", coordinate.latitude},
+        {"longitude", coordinate.longitude},
+    };
+}
+
+[[nodiscard]] nlohmann::json event_json(const AnalysisEvent& event)
+{
+    return nlohmann::json{
+        {"event_id", event.event_id},
+        {"event_type", std::string{analysis_event_type_to_string(event.event_type)}},
+        {"severity", std::string{analysis_event_severity_to_string(event.severity)}},
+        {"vessel_id", event.vessel_id},
+        {"start_time", event.start_time},
+        {"end_time", event.end_time},
+        {"duration_hours", event.duration_hours},
+        {"start_point_index", event.start_point_index},
+        {"end_point_index", event.end_point_index},
+        {"point_count", event.point_count},
+        {"start_coordinate", coordinate_json(event.start_coordinate)},
+        {"end_coordinate", coordinate_json(event.end_coordinate)},
+        {"area_name", optional_string_json(event.area_name)},
+        {"area_geometry_type", optional_geometry_type_json(event.area_geometry_type)},
+        {"gap_hours", optional_double_json(event.gap_hours)},
+        {"max_turning_angle_deg", optional_double_json(event.max_turning_angle_deg)},
+        {"mean_speed_knots", optional_double_json(event.mean_speed_knots)},
+        {"distance_to_boundary_km", optional_double_json(event.distance_to_boundary_km)},
+        {"message", event.message},
+    };
+}
+
+[[nodiscard]] nlohmann::json event_ids_json(const std::vector<AnalysisEvent>& events)
+{
+    auto event_ids = nlohmann::json::array();
+    for (const auto& event : events) {
+        event_ids.push_back(event.event_id);
+    }
+    return event_ids;
 }
 
 [[nodiscard]] const VesselTrack* find_track(
@@ -212,6 +272,8 @@ void ensure_parent_directory(const std::filesystem::path& output_path)
         {"risk_band", risk_band_to_string(report.risk_score.risk_band)},
         {"risk_explanation", report.risk_score.explanations},
         {"risk_components", risk_components_json(report.risk_score.component_scores)},
+        {"event_count", report.events.size()},
+        {"event_ids", event_ids_json(report.events)},
     };
 
     if (report.protected_area_result) {
@@ -241,6 +303,18 @@ void ensure_parent_directory(const std::filesystem::path& output_path)
     return output;
 }
 
+[[nodiscard]] nlohmann::json events_json(const std::vector<VesselAnalysisReport>& reports)
+{
+    auto output = nlohmann::json::array();
+    for (const auto& report : reports) {
+        for (const auto& event : report.events) {
+            output.push_back(event_json(event));
+        }
+    }
+
+    return output;
+}
+
 [[nodiscard]] nlohmann::json vessels_json(
     const std::vector<VesselAnalysisReport>& reports,
     const std::vector<VesselTrack>& tracks)
@@ -251,6 +325,15 @@ void ensure_parent_directory(const std::filesystem::path& output_path)
     }
 
     return vessels;
+}
+
+[[nodiscard]] std::size_t event_count(const std::vector<VesselAnalysisReport>& reports) noexcept
+{
+    std::size_t count = 0;
+    for (const auto& report : reports) {
+        count += report.events.size();
+    }
+    return count;
 }
 
 [[nodiscard]] nlohmann::json summary_json(
@@ -280,6 +363,7 @@ void ensure_parent_directory(const std::filesystem::path& output_path)
          reports.empty() ? nlohmann::json(nullptr) : nlohmann::json(risk_band_to_string(highest_band))},
         {"high_or_critical_vessel_count", high_or_critical_count},
         {"protected_area_count", metadata.protected_area_count},
+        {"event_count", event_count(reports)},
     };
 }
 
@@ -304,6 +388,7 @@ void write_json_report(
         {"run_metadata", run_metadata_json(run_metadata)},
         {"config", config_json(config)},
         {"vessels", vessels_json(reports, tracks)},
+        {"events", events_json(reports)},
         {"warnings", warnings_json(warnings)},
         {"summary", summary_json(run_metadata, reports)},
     };

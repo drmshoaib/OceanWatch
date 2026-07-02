@@ -74,6 +74,7 @@ add_test(
     COMMAND
         "${CMAKE_COMMAND}"
         "-DCLI_EXECUTABLE=$<TARGET_FILE:OceanWatchAI>"
+        "-DSOURCE_DIR=${PROJECT_SOURCE_DIR}"
         "-DTEST_WORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/cli_json_output"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/CliJsonIntegrationTest.cmake
 )

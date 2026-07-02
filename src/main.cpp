@@ -1,5 +1,6 @@
 #include "oceanwatchai/AisCsvLoader.hpp"
 #include "oceanwatchai/AnalysisConfig.hpp"
+#include "oceanwatchai/EventDetector.hpp"
 #include "oceanwatchai/FeatureExtractor.hpp"
 #include "oceanwatchai/GeoJsonWriter.hpp"
 #include "oceanwatchai/JsonReportWriter.hpp"
@@ -217,6 +218,7 @@ void set_markdown_output_path(CliOptions& options, std::filesystem::path output_
         config.protected_area.near_buffer_km,
         config.protected_area.loitering_time_threshold_hours,
     };
+    const oceanwatchai::EventDetector event_detector{config};
 
     std::vector<oceanwatchai::VesselAnalysisReport> reports;
     reports.reserve(tracks.size());
@@ -229,11 +231,15 @@ void set_markdown_output_path(CliOptions& options, std::filesystem::path output_
         if (analyse_protected_areas) {
             protected_area_result = protected_area_analyzer.analyze_track(track, protected_areas);
         }
+        auto events = analyse_protected_areas
+                          ? event_detector.detect_events(track, protected_areas)
+                          : event_detector.detect_events(track);
 
         reports.push_back(oceanwatchai::VesselAnalysisReport{
             .features = std::move(features),
             .risk_score = std::move(risk_score),
             .protected_area_result = std::move(protected_area_result),
+            .events = std::move(events),
         });
     }
 
