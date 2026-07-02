@@ -12,6 +12,7 @@ add_executable(oceanwatchai_tests
     AnalysisConfigTests.cpp
     CsvLoaderTests.cpp
     FeatureExtractorTests.cpp
+    GeoJsonWriterTests.cpp
     GeospatialUtilsTests.cpp
     JsonReportWriterTests.cpp
     ProtectedAreaProximityTests.cpp
@@ -70,4 +71,13 @@ add_test(
         "-DCLI_EXECUTABLE=$<TARGET_FILE:OceanWatchAI>"
         "-DTEST_WORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/cli_json_output"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/CliJsonIntegrationTest.cmake
+)
+
+add_test(
+    NAME cli_geojson_output
+    COMMAND
+        "${CMAKE_COMMAND}"
+        "-DCLI_EXECUTABLE=$<TARGET_FILE:OceanWatchAI>"
+        "-DTEST_WORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/cli_geojson_output"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/CliGeoJsonIntegrationTest.cmake
 )

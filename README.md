@@ -8,7 +8,7 @@
 
 OceanWatchAI is a C++20 maritime intelligence prototype that analyses AIS vessel trajectory data and produces explainable suspicious-behaviour risk reports relevant to illegal fishing detection.
 
-The project focuses on transparent data engineering and deterministic scoring rather than black-box prediction. It ingests AIS CSV files, groups records into vessel tracks, computes movement features, evaluates rule-based risk indicators, optionally checks proximity to simple protected-area definitions, and writes CSV, Markdown, and optional JSON reports suitable for review or backend integration.
+The project focuses on transparent data engineering and deterministic scoring rather than black-box prediction. It ingests AIS CSV files, groups records into vessel tracks, computes movement features, evaluates rule-based risk indicators, optionally checks proximity to simple protected-area definitions, and writes CSV, Markdown, optional JSON, and optional GeoJSON outputs suitable for review, backend integration, or map visualisation.
 
 ## Why This Matters
 
@@ -26,7 +26,7 @@ This project is intentionally scoped to AIS trajectory data. It does not process
 - Transparent rule-based risk scoring with component explanations
 - Lightweight z-score and median absolute deviation anomaly detection
 - Simple circular protected-area proximity analysis
-- CSV, GitHub-friendly Markdown, and optional structured JSON report generation
+- CSV, GitHub-friendly Markdown, optional structured JSON, and optional GeoJSON track output
 - Catch2 unit tests covering parser, geospatial, feature, risk, anomaly, protected-area, and report logic
 
 ## Visual Overview
@@ -174,6 +174,7 @@ flowchart TD
     I --> J["risk_report.csv"]
     I --> K["risk_report.md"]
     I --> L["risk_report.json"]
+    I --> M["vessel_tracks.geojson"]
 ```
 
 More detail: [docs/system_architecture.md](docs/system_architecture.md)
@@ -251,6 +252,7 @@ C++ is a good fit for this prototype because maritime trajectory analysis can be
 - [System architecture](docs/system_architecture.md)
 - [Configuration](docs/configuration.md)
 - [JSON output](docs/json_output.md)
+- [GeoJSON output](docs/geojson_output.md)
 - [Geospatial methods](docs/geospatial_methods.md)
 - [Risk model](docs/risk_model.md)
 - [Testing strategy](docs/testing.md)
@@ -319,6 +321,16 @@ To also write structured JSON for backend/API/dashboard integration:
   --protected-areas data\sample\protected_areas.csv `
   --output reports\risk_report.csv `
   --json-output reports\risk_report.json
+```
+
+To also write GeoJSON vessel tracks for map visualisation:
+
+```powershell
+.\out\build\ninja-debug\OceanWatchAI.exe `
+  --ais data\sample\sample_ais.csv `
+  --protected-areas data\sample\protected_areas.csv `
+  --output reports\risk_report.csv `
+  --geojson-output reports\vessel_tracks.geojson
 ```
 
 For help:

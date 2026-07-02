@@ -1,0 +1,175 @@
+#include "oceanwatchai/GeoJsonWriter.hpp"
+
+#include <fstream>
+#include <nlohmann/json.hpp>
+#include <string>
+#include <string_view>
+
+namespace oceanwatchai {
+namespace {
+
+void ensure_parent_directory(const std::filesystem::path& output_path)
+{
+    const auto parent = output_path.parent_path();
+    if (!parent.empty()) {
+        try {
+            std::filesystem::create_directories(parent);
+        } catch (const std::filesystem::filesystem_error& error) {
+            throw OutputWriteError{"Unable to create GeoJSON output directory: " + std::string{error.what()}};
+        }
+    }
+}
+
+[[nodiscard]] const VesselAnalysisReport* find_report(
+    const std::vector<VesselAnalysisReport>& reports,
+    std::string_view vessel_id) noexcept
+{
+    for (const auto& report : reports) {
+        if (report.features.vessel_id == vessel_id) {
+            return &report;
+        }
+    }
+
+    return nullptr;
+}
+
+[[nodiscard]] nlohmann::json coordinates_json(const VesselTrack& track)
+{
+    auto coordinates = nlohmann::json::array();
+    for (const auto& point : track.points()) {
+        coordinates.push_back(nlohmann::json::array({point.longitude, point.latitude}));
+    }
+    return coordinates;
+}
+
+[[nodiscard]] nlohmann::json track_start_time_json(const VesselTrack& track)
+{
+    if (track.empty()) {
+        return nullptr;
+    }
+
+    return nlohmann::json(track.points().front().timestamp);
+}
+
+[[nodiscard]] nlohmann::json track_end_time_json(const VesselTrack& track)
+{
+    if (track.empty()) {
+        return nullptr;
+    }
+
+    return nlohmann::json(track.points().back().timestamp);
+}
+
+[[nodiscard]] std::size_t protected_area_entered_count(const ProtectedAreaProximityResult& result)
+{
+    std::size_t count = 0;
+    for (const auto& visit : result.visits) {
+        if (visit.entered) {
+            ++count;
+        }
+    }
+    return count;
+}
+
+void add_protected_area_properties(nlohmann::json& properties, const VesselAnalysisReport& report)
+{
+    if (!report.protected_area_result) {
+        properties["protected_area_total_time_inside_hours"] = nullptr;
+        properties["protected_area_total_time_near_hours"] = nullptr;
+        properties["protected_area_entered_count"] = nullptr;
+        return;
+    }
+
+    const auto& result = *report.protected_area_result;
+    properties["protected_area_total_time_inside_hours"] = result.total_time_inside_hours();
+    properties["protected_area_total_time_near_hours"] = result.total_time_near_hours();
+    properties["protected_area_entered_count"] = protected_area_entered_count(result);
+    properties["protected_area_explanations"] = result.explanations;
+}
+
+[[nodiscard]] nlohmann::json properties_json(const VesselTrack& track, const VesselAnalysisReport* report)
+{
+    nlohmann::json properties{
+        {"feature_type", "vessel_track"},
+        {"vessel_id", track.vessel_id()},
+        {"point_count", track.size()},
+        {"start_time", track_start_time_json(track)},
+        {"end_time", track_end_time_json(track)},
+    };
+
+    if (report == nullptr) {
+        properties["risk_score"] = nullptr;
+        properties["risk_band"] = nullptr;
+        properties["total_distance_km"] = nullptr;
+        properties["average_speed_knots"] = nullptr;
+        properties["max_gap_hours"] = nullptr;
+        properties["low_speed_fraction"] = nullptr;
+        properties["turning_fraction"] = nullptr;
+        properties["loitering_score"] = nullptr;
+        properties["suspicious_manoeuvre_score"] = nullptr;
+        return properties;
+    }
+
+    properties["risk_score"] = report->risk_score.total_score;
+    properties["risk_band"] = risk_band_to_string(report->risk_score.risk_band);
+    properties["total_distance_km"] = report->features.total_distance_km;
+    properties["average_speed_knots"] = report->features.mean_speed_knots;
+    properties["max_gap_hours"] = report->features.max_time_gap_hours;
+    properties["low_speed_fraction"] = report->features.fraction_low_speed;
+    properties["turning_fraction"] = report->features.fraction_high_turning;
+    properties["loitering_score"] = report->features.loitering_score;
+    properties["suspicious_manoeuvre_score"] = report->features.suspicious_manoeuvre_score;
+    add_protected_area_properties(properties, *report);
+    return properties;
+}
+
+[[nodiscard]] nlohmann::json vessel_track_feature_json(
+    const VesselTrack& track,
+    const std::vector<VesselAnalysisReport>& reports)
+{
+    const auto* report = find_report(reports, track.vessel_id());
+    return nlohmann::json{
+        {"type", "Feature"},
+        {"geometry",
+         {
+             {"type", "LineString"},
+             {"coordinates", coordinates_json(track)},
+         }},
+        {"properties", properties_json(track, report)},
+    };
+}
+
+} // namespace
+
+void write_geojson_report(
+    const std::filesystem::path& output_path,
+    const std::vector<VesselTrack>& tracks,
+    const std::vector<VesselAnalysisReport>& reports)
+{
+    ensure_parent_directory(output_path);
+
+    auto features = nlohmann::json::array();
+    for (const auto& track : tracks) {
+        if (track.size() < 2) {
+            continue;
+        }
+        features.push_back(vessel_track_feature_json(track, reports));
+    }
+
+    const nlohmann::json root{
+        {"type", "FeatureCollection"},
+        {"features", std::move(features)},
+    };
+
+    std::ofstream output{output_path};
+    if (!output) {
+        throw OutputWriteError{"Unable to open GeoJSON output for writing: " + output_path.string()};
+    }
+
+    output << root.dump(2) << '\n';
+    if (!output) {
+        throw OutputWriteError{"Unable to write GeoJSON output: " + output_path.string()};
+    }
+}
+
+} // namespace oceanwatchai
