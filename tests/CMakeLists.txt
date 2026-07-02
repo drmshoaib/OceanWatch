@@ -15,6 +15,7 @@ add_executable(oceanwatchai_tests
     GeoJsonWriterTests.cpp
     GeospatialUtilsTests.cpp
     JsonReportWriterTests.cpp
+    PolygonGeometryTests.cpp
     ProtectedAreaGeoJsonLoaderTests.cpp
     ProtectedAreaModelTests.cpp
     ProtectedAreaProximityTests.cpp

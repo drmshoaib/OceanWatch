@@ -29,6 +29,7 @@ add_library(oceanwatchai_core
     src/GeoJsonWriter.cpp
     src/GeospatialUtils.cpp
     src/JsonReportWriter.cpp
+    src/PolygonGeometry.cpp
     src/ProtectedAreaGeoJsonLoader.cpp
     src/ProtectedAreaProximity.cpp
     src/ReportWriter.cpp
