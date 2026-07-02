@@ -13,6 +13,7 @@ add_executable(oceanwatchai_tests
     CsvLoaderTests.cpp
     FeatureExtractorTests.cpp
     GeospatialUtilsTests.cpp
+    JsonReportWriterTests.cpp
     ProtectedAreaProximityTests.cpp
     ReportWriterTests.cpp
     RiskScoringEngineTests.cpp
@@ -24,6 +25,7 @@ target_link_libraries(oceanwatchai_tests
     PRIVATE
         OceanWatchAI::oceanwatchai
         Catch2::Catch2WithMain
+        nlohmann_json::nlohmann_json
 )
 
 target_compile_features(oceanwatchai_tests PRIVATE cxx_std_20)
@@ -59,4 +61,13 @@ add_test(
         "-DCLI_EXECUTABLE=$<TARGET_FILE:OceanWatchAI>"
         "-DTEST_WORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/cli_warnings_and_errors"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/CliWarningsIntegrationTest.cmake
+)
+
+add_test(
+    NAME cli_json_output
+    COMMAND
+        "${CMAKE_COMMAND}"
+        "-DCLI_EXECUTABLE=$<TARGET_FILE:OceanWatchAI>"
+        "-DTEST_WORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/cli_json_output"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/CliJsonIntegrationTest.cmake
 )

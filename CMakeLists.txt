@@ -27,6 +27,7 @@ add_library(oceanwatchai_core
     src/AisCsvLoader.cpp
     src/FeatureExtractor.cpp
     src/GeospatialUtils.cpp
+    src/JsonReportWriter.cpp
     src/ProtectedAreaProximity.cpp
     src/ReportWriter.cpp
     src/RunMetadata.cpp

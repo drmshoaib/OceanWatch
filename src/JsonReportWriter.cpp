@@ -1,0 +1,316 @@
+#include "oceanwatchai/JsonReportWriter.hpp"
+
+#include <algorithm>
+#include <fstream>
+#include <nlohmann/json.hpp>
+#include <optional>
+#include <string>
+#include <string_view>
+
+namespace oceanwatchai {
+namespace {
+
+void ensure_parent_directory(const std::filesystem::path& output_path)
+{
+    const auto parent = output_path.parent_path();
+    if (!parent.empty()) {
+        try {
+            std::filesystem::create_directories(parent);
+        } catch (const std::filesystem::filesystem_error& error) {
+            throw OutputWriteError{"Unable to create JSON report output directory: " + std::string{error.what()}};
+        }
+    }
+}
+
+[[nodiscard]] nlohmann::json optional_path_json(const std::optional<std::filesystem::path>& path)
+{
+    if (!path) {
+        return nullptr;
+    }
+
+    return nlohmann::json(path->string());
+}
+
+[[nodiscard]] nlohmann::json optional_string_json(const std::optional<std::string>& value)
+{
+    if (!value) {
+        return nullptr;
+    }
+
+    return nlohmann::json(*value);
+}
+
+[[nodiscard]] nlohmann::json optional_size_json(const std::optional<std::size_t>& value)
+{
+    if (!value) {
+        return nullptr;
+    }
+
+    return nlohmann::json(*value);
+}
+
+[[nodiscard]] nlohmann::json run_metadata_json(const RunMetadata& metadata)
+{
+    return nlohmann::json{
+        {"run_id", metadata.run_id},
+        {"generated_at", metadata.generated_at},
+        {"software_version", metadata.software_version},
+        {"command_line_arguments", metadata.command_line_arguments},
+        {"ais_input_file", metadata.ais_input_file.string()},
+        {"protected_areas_file", optional_path_json(metadata.protected_areas_file)},
+        {"config_file", optional_path_json(metadata.config_file)},
+        {"config_hash", optional_string_json(metadata.config_hash)},
+        {"total_rows_read", metadata.total_rows_read},
+        {"valid_rows", metadata.valid_rows},
+        {"skipped_rows", metadata.skipped_rows},
+        {"vessel_count", metadata.vessel_count},
+        {"protected_area_count", metadata.protected_area_count},
+        {"warning_count", metadata.warning_count},
+        {"error_count", metadata.error_count},
+    };
+}
+
+[[nodiscard]] nlohmann::json config_json(const AnalysisConfig& config)
+{
+    return nlohmann::json{
+        {"feature_extraction",
+         {
+             {"low_speed_min_knots", config.feature_extraction.low_speed_min_knots},
+             {"low_speed_max_knots", config.feature_extraction.low_speed_max_knots},
+             {"high_turning_threshold_deg", config.feature_extraction.high_turning_threshold_deg},
+             {"ais_gap_threshold_hours", config.feature_extraction.ais_gap_threshold_hours},
+             {"suspicious_manoeuvre_turning_weight", config.feature_extraction.suspicious_manoeuvre_turning_weight},
+             {"suspicious_manoeuvre_gap_weight", config.feature_extraction.suspicious_manoeuvre_gap_weight},
+         }},
+        {"risk_scoring",
+         {
+             {"loitering_weight", config.risk_scoring.loitering_weight},
+             {"ais_gap_weight", config.risk_scoring.ais_gap_weight},
+             {"low_speed_weight", config.risk_scoring.low_speed_weight},
+             {"turning_weight", config.risk_scoring.turning_weight},
+             {"route_anomaly_weight", config.risk_scoring.route_anomaly_weight},
+             {"ais_gap_threshold_hours", config.risk_scoring.ais_gap_threshold_hours},
+             {"severe_ais_gap_hours", config.risk_scoring.severe_ais_gap_hours},
+             {"max_gap_scale_hours", config.risk_scoring.max_gap_scale_hours},
+             {"gap_count_scale", config.risk_scoring.gap_count_scale},
+             {"elevated_component_threshold", config.risk_scoring.elevated_component_threshold},
+         }},
+        {"risk_bands",
+         {
+             {"low_upper_bound", config.risk_bands.low_upper_bound},
+             {"medium_upper_bound", config.risk_bands.medium_upper_bound},
+             {"high_upper_bound", config.risk_bands.high_upper_bound},
+         }},
+        {"protected_area",
+         {
+             {"near_buffer_km", config.protected_area.near_buffer_km},
+             {"loitering_time_threshold_hours", config.protected_area.loitering_time_threshold_hours},
+             {"inside_score_per_hour", config.protected_area.inside_score_per_hour},
+             {"near_score_per_hour", config.protected_area.near_score_per_hour},
+         }},
+    };
+}
+
+[[nodiscard]] const VesselTrack* find_track(
+    const std::vector<VesselTrack>& tracks,
+    std::string_view vessel_id) noexcept
+{
+    for (const auto& track : tracks) {
+        if (track.vessel_id() == vessel_id) {
+            return &track;
+        }
+    }
+
+    return nullptr;
+}
+
+[[nodiscard]] nlohmann::json track_point_count_json(const VesselTrack* track)
+{
+    if (track == nullptr) {
+        return nullptr;
+    }
+
+    return nlohmann::json(track->size());
+}
+
+[[nodiscard]] nlohmann::json track_start_time_json(const VesselTrack* track)
+{
+    if (track == nullptr || track->empty()) {
+        return nullptr;
+    }
+
+    return nlohmann::json(track->points().front().timestamp);
+}
+
+[[nodiscard]] nlohmann::json track_end_time_json(const VesselTrack* track)
+{
+    if (track == nullptr || track->empty()) {
+        return nullptr;
+    }
+
+    return nlohmann::json(track->points().back().timestamp);
+}
+
+[[nodiscard]] nlohmann::json risk_components_json(const RiskComponentScores& scores)
+{
+    return nlohmann::json{
+        {"loitering", scores.loitering},
+        {"ais_gap", scores.AIS_gap},
+        {"low_speed", scores.low_speed},
+        {"turning", scores.turning},
+        {"route_anomaly", scores.route_anomaly},
+    };
+}
+
+[[nodiscard]] nlohmann::json protected_area_summary_json(const ProtectedAreaProximityResult& result)
+{
+    nlohmann::json visits = nlohmann::json::array();
+    for (const auto& visit : result.visits) {
+        visits.push_back({
+            {"area_name", visit.area_name},
+            {"time_inside_hours", visit.time_inside_hours},
+            {"time_near_hours", visit.time_near_hours},
+            {"points_inside", visit.points_inside},
+            {"points_near", visit.points_near},
+            {"entered", visit.entered},
+            {"explanations", visit.explanations},
+        });
+    }
+
+    return nlohmann::json{
+        {"total_time_inside_hours", result.total_time_inside_hours()},
+        {"total_time_near_hours", result.total_time_near_hours()},
+        {"explanations", result.explanations},
+        {"visits", std::move(visits)},
+    };
+}
+
+[[nodiscard]] nlohmann::json vessel_json(
+    const VesselAnalysisReport& report,
+    const std::vector<VesselTrack>& tracks)
+{
+    const auto* track = find_track(tracks, report.features.vessel_id);
+
+    nlohmann::json vessel{
+        {"vessel_id", report.features.vessel_id},
+        {"point_count", track_point_count_json(track)},
+        {"start_time", track_start_time_json(track)},
+        {"end_time", track_end_time_json(track)},
+        {"total_duration_hours", report.features.duration_hours},
+        {"total_distance_km", report.features.total_distance_km},
+        {"average_speed_knots", report.features.mean_speed_knots},
+        {"max_speed_knots", report.features.max_speed_knots},
+        {"max_gap_hours", report.features.max_time_gap_hours},
+        {"ais_gap_count", report.features.number_of_ais_gaps},
+        {"low_speed_fraction", report.features.fraction_low_speed},
+        {"turning_fraction", report.features.fraction_high_turning},
+        {"mean_turning_angle", report.features.mean_turning_angle},
+        {"loitering_score", report.features.loitering_score},
+        {"suspicious_manoeuvre_score", report.features.suspicious_manoeuvre_score},
+        {"risk_score", report.risk_score.total_score},
+        {"risk_band", risk_band_to_string(report.risk_score.risk_band)},
+        {"risk_explanation", report.risk_score.explanations},
+        {"risk_components", risk_components_json(report.risk_score.component_scores)},
+    };
+
+    if (report.protected_area_result) {
+        vessel["protected_area_summary"] = protected_area_summary_json(*report.protected_area_result);
+    } else {
+        vessel["protected_area_summary"] = nullptr;
+    }
+
+    return vessel;
+}
+
+[[nodiscard]] nlohmann::json warnings_json(const std::vector<CsvWarning>& warnings)
+{
+    auto output = nlohmann::json::array();
+    for (const auto& warning : warnings) {
+        output.push_back({
+            {"code", warning.code},
+            {"warning_type", warning.warning_type},
+            {"severity", warning.severity},
+            {"row_number", optional_size_json(warning.row_number)},
+            {"vessel_id", optional_string_json(warning.vessel_id)},
+            {"message", warning.message},
+            {"raw_line", optional_string_json(warning.raw_line)},
+        });
+    }
+
+    return output;
+}
+
+[[nodiscard]] nlohmann::json vessels_json(
+    const std::vector<VesselAnalysisReport>& reports,
+    const std::vector<VesselTrack>& tracks)
+{
+    auto vessels = nlohmann::json::array();
+    for (const auto& report : reports) {
+        vessels.push_back(vessel_json(report, tracks));
+    }
+
+    return vessels;
+}
+
+[[nodiscard]] nlohmann::json summary_json(
+    const RunMetadata& metadata,
+    const std::vector<VesselAnalysisReport>& reports)
+{
+    double highest_score = 0.0;
+    RiskBand highest_band = RiskBand::Low;
+    std::size_t high_or_critical_count = 0;
+
+    for (const auto& report : reports) {
+        if (report.risk_score.total_score > highest_score || reports.size() == 1) {
+            highest_score = report.risk_score.total_score;
+            highest_band = report.risk_score.risk_band;
+        }
+
+        if (report.risk_score.risk_band == RiskBand::High || report.risk_score.risk_band == RiskBand::Critical) {
+            ++high_or_critical_count;
+        }
+    }
+
+    return nlohmann::json{
+        {"vessel_count", metadata.vessel_count},
+        {"warning_count", metadata.warning_count},
+        {"highest_risk_score", reports.empty() ? nlohmann::json(nullptr) : nlohmann::json(highest_score)},
+        {"highest_risk_band",
+         reports.empty() ? nlohmann::json(nullptr) : nlohmann::json(risk_band_to_string(highest_band))},
+        {"high_or_critical_vessel_count", high_or_critical_count},
+        {"protected_area_count", metadata.protected_area_count},
+    };
+}
+
+} // namespace
+
+void write_json_report(
+    const std::filesystem::path& output_path,
+    const RunMetadata& run_metadata,
+    const AnalysisConfig& config,
+    const std::vector<VesselTrack>& tracks,
+    const std::vector<VesselAnalysisReport>& reports,
+    const std::vector<CsvWarning>& warnings)
+{
+    ensure_parent_directory(output_path);
+
+    std::ofstream output{output_path};
+    if (!output) {
+        throw OutputWriteError{"Unable to open JSON report for writing: " + output_path.string()};
+    }
+
+    const nlohmann::json root{
+        {"run_metadata", run_metadata_json(run_metadata)},
+        {"config", config_json(config)},
+        {"vessels", vessels_json(reports, tracks)},
+        {"warnings", warnings_json(warnings)},
+        {"summary", summary_json(run_metadata, reports)},
+    };
+
+    output << root.dump(2) << '\n';
+    if (!output) {
+        throw OutputWriteError{"Unable to write JSON report: " + output_path.string()};
+    }
+}
+
+} // namespace oceanwatchai
