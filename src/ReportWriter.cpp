@@ -86,14 +86,18 @@ void ensure_parent_directory(const std::filesystem::path& output_path)
     return risk_score.risk_band == RiskBand::High || risk_score.risk_band == RiskBand::Critical;
 }
 
-[[nodiscard]] double protected_area_score(const VesselAnalysisReport& report)
+[[nodiscard]] double protected_area_score(
+    const VesselAnalysisReport& report,
+    const ProtectedAreaConfig& protected_area_config)
 {
     if (!report.protected_area_result) {
         return 0.0;
     }
 
-    const auto inside_score = report.protected_area_result->total_time_inside_hours() * 50.0;
-    const auto near_score = report.protected_area_result->total_time_near_hours() * 25.0;
+    const auto inside_score =
+        report.protected_area_result->total_time_inside_hours() * protected_area_config.inside_score_per_hour;
+    const auto near_score =
+        report.protected_area_result->total_time_near_hours() * protected_area_config.near_score_per_hour;
     return std::clamp(inside_score + near_score, 0.0, 100.0);
 }
 
@@ -184,7 +188,10 @@ void write_csv_row(std::ostream& output, const First& first, const Rest&... rest
 
 } // namespace
 
-void write_csv_report(const std::filesystem::path& output_path, const std::vector<VesselAnalysisReport>& reports)
+void write_csv_report(
+    const std::filesystem::path& output_path,
+    const std::vector<VesselAnalysisReport>& reports,
+    ProtectedAreaConfig protected_area_config)
 {
     ensure_parent_directory(output_path);
 
@@ -216,7 +223,7 @@ void write_csv_report(const std::filesystem::path& output_path, const std::vecto
             report.risk_score.component_scores.AIS_gap,
             report.risk_score.component_scores.low_speed,
             report.risk_score.component_scores.turning,
-            protected_area_score(report),
+            protected_area_score(report, protected_area_config),
             anomaly_score(report));
     }
 }
@@ -281,7 +288,7 @@ void write_markdown_report(
                << report.risk_score.component_scores.AIS_gap << " | "
                << report.risk_score.component_scores.low_speed << " | "
                << report.risk_score.component_scores.turning << " | "
-               << protected_area_score(report) << " | "
+               << protected_area_score(report, metadata.protected_area_config) << " | "
                << anomaly_score(report) << " |\n";
     }
 

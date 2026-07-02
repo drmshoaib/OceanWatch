@@ -213,7 +213,10 @@ void set_markdown_output_path(CliOptions& options, std::filesystem::path output_
 {
     const oceanwatchai::FeatureExtractor feature_extractor{config.feature_extraction};
     const oceanwatchai::RiskScoringEngine risk_scoring_engine{config.risk_scoring, config.risk_bands};
-    const oceanwatchai::ProtectedAreaProximityAnalyzer protected_area_analyzer;
+    const oceanwatchai::ProtectedAreaProximityAnalyzer protected_area_analyzer{
+        config.protected_area.near_buffer_km,
+        config.protected_area.loitering_time_threshold_hours,
+    };
 
     std::vector<oceanwatchai::VesselAnalysisReport> reports;
     reports.reserve(tracks.size());
@@ -321,11 +324,12 @@ int main(int argc, char* argv[])
             .ais_point_count = ais_data.point_count(),
             .ais_warning_count = ais_data.warnings.size(),
             .protected_area_count = protected_areas.size(),
+            .protected_area_config = config.protected_area,
             .run_metadata = run_metadata,
         };
 
         if (options.csv_output_path) {
-            oceanwatchai::write_csv_report(*options.csv_output_path, reports);
+            oceanwatchai::write_csv_report(*options.csv_output_path, reports, config.protected_area);
         }
         if (markdown_report_path) {
             oceanwatchai::write_markdown_report(*markdown_report_path, metadata, reports);

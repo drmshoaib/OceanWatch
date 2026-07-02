@@ -103,6 +103,77 @@ if(NOT no_config_report STREQUAL default_config_report)
     )
 endif()
 
+set(protected_ais_path "${TEST_WORK_DIR}/protected_config_test_ais.csv")
+file(WRITE "${protected_ais_path}"
+"vessel_id,timestamp,latitude,longitude,speed_knots,course_deg\n"
+"FV-PROTECTED-CONFIG-001,2026-06-16T00:00:00Z,0.0,0.03,6.0,90.0\n"
+"FV-PROTECTED-CONFIG-001,2026-06-16T01:00:00Z,0.0,0.03,6.0,90.0\n"
+)
+
+set(protected_areas_path "${TEST_WORK_DIR}/protected_config_areas.csv")
+file(WRITE "${protected_areas_path}"
+"name,centre_latitude,centre_longitude,radius_km\n"
+"Equator Buffer Reserve,0.0,0.0,1.0\n"
+)
+
+set(no_config_protected_json "${TEST_WORK_DIR}/no_config_protected.json")
+run_cli_success(
+    "CLI protected-area no-config run"
+    --ais "${protected_ais_path}"
+    --protected-areas "${protected_areas_path}"
+    --json-output "${no_config_protected_json}"
+)
+
+set(default_config_protected_json "${TEST_WORK_DIR}/default_config_protected.json")
+run_cli_success(
+    "CLI protected-area default-config run"
+    --ais "${protected_ais_path}"
+    --protected-areas "${protected_areas_path}"
+    --config "${SOURCE_DIR}/configs/default_config.json"
+    --json-output "${default_config_protected_json}"
+)
+
+file(READ "${no_config_protected_json}" no_config_protected_report)
+file(READ "${default_config_protected_json}" default_config_protected_report)
+string(JSON no_config_near_hours GET "${no_config_protected_report}" vessels 0 protected_area_summary total_time_near_hours)
+string(JSON default_config_near_hours GET "${default_config_protected_report}" vessels 0 protected_area_summary total_time_near_hours)
+if(NOT no_config_near_hours STREQUAL default_config_near_hours)
+    message(FATAL_ERROR
+        "Default protected-area config changed no-config near-zone behaviour: "
+        "${no_config_near_hours} vs ${default_config_near_hours}"
+    )
+endif()
+
+if(NOT no_config_near_hours GREATER 0)
+    message(FATAL_ERROR "Default protected-area config did not produce expected near-zone time")
+endif()
+
+set(custom_protected_config "${TEST_WORK_DIR}/custom_protected_config.json")
+file(WRITE "${custom_protected_config}"
+"{\n"
+"  \"protected_area\": {\n"
+"    \"near_buffer_km\": 1.0\n"
+"  }\n"
+"}\n"
+)
+
+set(custom_protected_json "${TEST_WORK_DIR}/custom_protected.json")
+run_cli_success(
+    "CLI protected-area custom-config run"
+    --ais "${protected_ais_path}"
+    --protected-areas "${protected_areas_path}"
+    --config "${custom_protected_config}"
+    --json-output "${custom_protected_json}"
+)
+
+file(READ "${custom_protected_json}" custom_protected_report)
+string(JSON custom_near_hours GET "${custom_protected_report}" vessels 0 protected_area_summary total_time_near_hours)
+if(custom_near_hours GREATER 0)
+    message(FATAL_ERROR
+        "Custom protected-area near_buffer_km did not change near-zone behaviour: ${custom_near_hours}"
+    )
+endif()
+
 set(custom_config "${TEST_WORK_DIR}/custom_config.json")
 file(WRITE "${custom_config}"
 "{\n"

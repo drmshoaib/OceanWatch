@@ -81,7 +81,9 @@ TEST_CASE("Report writer creates compact CSV and GitHub Markdown reports")
     std::filesystem::remove_all(output_dir);
 
     const auto csv_path = output_dir / "nested" / "risk_report.csv";
+    const auto custom_csv_path = output_dir / "nested" / "custom_risk_report.csv";
     const auto markdown_path = output_dir / "nested" / "risk_report.md";
+    const auto custom_markdown_path = output_dir / "nested" / "custom_risk_report.md";
     const std::vector<oceanwatchai::VesselAnalysisReport> reports{make_report()};
 
     oceanwatchai::write_csv_report(csv_path, reports);
@@ -94,9 +96,25 @@ TEST_CASE("Report writer creates compact CSV and GitHub Markdown reports")
             .protected_area_count = 3,
         },
         reports);
+    auto protected_area_config = oceanwatchai::ProtectedAreaConfig{};
+    protected_area_config.inside_score_per_hour = 10.0;
+    protected_area_config.near_score_per_hour = 5.0;
+    oceanwatchai::write_csv_report(custom_csv_path, reports, protected_area_config);
+    oceanwatchai::write_markdown_report(
+        custom_markdown_path,
+        oceanwatchai::ReportMetadata{
+            .ais_path = "data/sample/sample_ais.csv",
+            .protected_areas_path = std::filesystem::path{"data/sample/protected_areas.csv"},
+            .ais_point_count = 8,
+            .protected_area_count = 3,
+            .protected_area_config = protected_area_config,
+        },
+        reports);
 
     REQUIRE(std::filesystem::exists(csv_path));
+    REQUIRE(std::filesystem::exists(custom_csv_path));
     REQUIRE(std::filesystem::exists(markdown_path));
+    REQUIRE(std::filesystem::exists(custom_markdown_path));
 
     const auto csv = read_file(csv_path);
     CHECK(
@@ -104,6 +122,9 @@ TEST_CASE("Report writer creates compact CSV and GitHub Markdown reports")
             "vessel_id,total_score,risk_band,loitering_score,ais_gap_score,low_speed_score,turning_score,"
             "protected_area_score,anomaly_score") != std::string::npos);
     CHECK(csv.find("FV-REPORT-001,76.000,Critical,25.000,0.000,50.000,25.000,87.500,40.000") !=
+          std::string::npos);
+    const auto custom_csv = read_file(custom_csv_path);
+    CHECK(custom_csv.find("FV-REPORT-001,76.000,Critical,25.000,0.000,50.000,25.000,17.500,40.000") !=
           std::string::npos);
 
     const auto markdown = read_file(markdown_path);
@@ -120,6 +141,10 @@ TEST_CASE("Report writer creates compact CSV and GitHub Markdown reports")
     CHECK(markdown.find("### FV-REPORT-001") != std::string::npos);
     CHECK(markdown.find("- quoted \"risk\", explanation") != std::string::npos);
     CHECK(markdown.find("## Limitations") != std::string::npos);
+
+    const auto custom_markdown = read_file(custom_markdown_path);
+    CHECK(custom_markdown.find("| FV-REPORT-001 | 76.00 | Critical | 25.00 | 0.00 | 50.00 | 25.00 | 17.50 | 40.00 |") !=
+          std::string::npos);
 
     std::filesystem::remove_all(output_dir);
 }

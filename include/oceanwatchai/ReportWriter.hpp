@@ -1,5 +1,6 @@
 #pragma once
 
+#include "oceanwatchai/AnalysisConfig.hpp"
 #include "oceanwatchai/ProtectedAreaProximity.hpp"
 #include "oceanwatchai/RiskScoringEngine.hpp"
 #include "oceanwatchai/RunMetadata.hpp"
@@ -30,10 +31,14 @@ struct ReportMetadata {
     std::size_t ais_point_count{};
     std::size_t ais_warning_count{};
     std::size_t protected_area_count{};
+    ProtectedAreaConfig protected_area_config;
     std::optional<RunMetadata> run_metadata;
 };
 
-void write_csv_report(const std::filesystem::path& output_path, const std::vector<VesselAnalysisReport>& reports);
+void write_csv_report(
+    const std::filesystem::path& output_path,
+    const std::vector<VesselAnalysisReport>& reports,
+    ProtectedAreaConfig protected_area_config = ProtectedAreaConfig{});
 void write_markdown_report(
     const std::filesystem::path& output_path,
     const ReportMetadata& metadata,
