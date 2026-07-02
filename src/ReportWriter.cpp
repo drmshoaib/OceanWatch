@@ -58,6 +58,24 @@ void ensure_parent_directory(const std::filesystem::path& output_path)
     return escaped;
 }
 
+[[nodiscard]] std::string markdown_optional_path(const std::optional<std::filesystem::path>& path)
+{
+    if (!path) {
+        return "None";
+    }
+
+    return "`" + markdown_escape(path->string()) + "`";
+}
+
+[[nodiscard]] std::string markdown_optional_text(const std::optional<std::string>& value)
+{
+    if (!value) {
+        return "None";
+    }
+
+    return markdown_escape(*value);
+}
+
 [[nodiscard]] bool is_high_risk(const RiskScoreResult& risk_score)
 {
     return risk_score.risk_band == RiskBand::High || risk_score.risk_band == RiskBand::Critical;
@@ -194,6 +212,22 @@ void write_markdown_report(
     output << "AIS source: `" << markdown_escape(metadata.ais_path.string()) << "`\n\n";
     if (metadata.protected_areas_path) {
         output << "Protected-area source: `" << markdown_escape(metadata.protected_areas_path->string()) << "`\n\n";
+    }
+
+    if (metadata.run_metadata) {
+        const auto& run = *metadata.run_metadata;
+        output << "## Analysis Metadata\n\n";
+        output << "| Field | Value |\n";
+        output << "|---|---|\n";
+        output << "| Run ID | " << markdown_escape(run.run_id) << " |\n";
+        output << "| Generated at UTC | " << markdown_escape(run.generated_at) << " |\n";
+        output << "| Software version | " << markdown_escape(run.software_version) << " |\n";
+        output << "| AIS input | `" << markdown_escape(run.ais_input_file.string()) << "` |\n";
+        output << "| Protected areas input | " << markdown_optional_path(run.protected_areas_file) << " |\n";
+        output << "| Config file | " << markdown_optional_path(run.config_file) << " |\n";
+        output << "| Config hash | " << markdown_optional_text(run.config_hash) << " |\n";
+        output << "| Vessels analysed | " << run.vessel_count << " |\n";
+        output << "| Warnings | " << run.warning_count << " |\n\n";
     }
 
     output << "## Summary Table\n\n";

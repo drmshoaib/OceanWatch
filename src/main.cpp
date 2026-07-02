@@ -4,6 +4,7 @@
 #include "oceanwatchai/ProtectedAreaProximity.hpp"
 #include "oceanwatchai/ReportWriter.hpp"
 #include "oceanwatchai/RiskScoringEngine.hpp"
+#include "oceanwatchai/RunMetadata.hpp"
 
 #include <cstdlib>
 #include <exception>
@@ -21,10 +22,12 @@ namespace {
 struct CliOptions {
     bool show_help{};
     std::filesystem::path ais_path;
+    std::optional<std::string> run_id;
     std::optional<std::filesystem::path> config_path;
     std::optional<std::filesystem::path> protected_areas_path;
     std::filesystem::path csv_output_path;
     std::optional<std::filesystem::path> markdown_output_path;
+    std::vector<std::string> command_line_arguments;
 };
 
 [[nodiscard]] std::string usage_text()
@@ -39,6 +42,7 @@ Required:
   --output <path>              CSV report output path.
 
 Options:
+  --run-id <id>                Optional run identifier for reproducible metadata.
   --config <path>              Optional JSON analysis config file.
   --protected-areas <path>     Optional protected-area CSV file.
   --markdown-output <path>     Optional Markdown report output path.
@@ -71,6 +75,10 @@ Examples:
 [[nodiscard]] CliOptions parse_args(int argc, char* argv[])
 {
     CliOptions options;
+    options.command_line_arguments.reserve(static_cast<std::size_t>(argc));
+    for (int index = 0; index < argc; ++index) {
+        options.command_line_arguments.emplace_back(argv[index]);
+    }
 
     if (argc == 1) {
         options.show_help = true;
@@ -84,6 +92,8 @@ Examples:
             options.show_help = true;
         } else if (arg == "--ais") {
             options.ais_path = require_value(index, argc, argv, arg);
+        } else if (arg == "--run-id") {
+            options.run_id = require_value(index, argc, argv, arg).string();
         } else if (arg == "--config") {
             options.config_path = require_value(index, argc, argv, arg);
         } else if (arg == "--protected-areas") {
@@ -177,6 +187,22 @@ int main(int argc, char* argv[])
             analyse_vessels(ais_data.tracks, protected_areas, options.protected_areas_path.has_value(), config);
         const auto markdown_report_path =
             options.markdown_output_path.value_or(default_markdown_report_path(options.csv_output_path));
+        const auto valid_rows = ais_data.point_count();
+        const auto skipped_rows = ais_data.warnings.size();
+        const auto run_metadata = oceanwatchai::make_run_metadata(oceanwatchai::RunMetadataInput{
+            .run_id = options.run_id,
+            .command_line_arguments = options.command_line_arguments,
+            .ais_input_file = options.ais_path,
+            .protected_areas_file = options.protected_areas_path,
+            .config_file = options.config_path,
+            .total_rows_read = valid_rows + skipped_rows,
+            .valid_rows = valid_rows,
+            .skipped_rows = skipped_rows,
+            .vessel_count = reports.size(),
+            .protected_area_count = protected_areas.size(),
+            .warning_count = ais_data.warnings.size(),
+            .error_count = 0,
+        });
 
         const oceanwatchai::ReportMetadata metadata{
             .ais_path = options.ais_path,
@@ -184,6 +210,7 @@ int main(int argc, char* argv[])
             .ais_point_count = ais_data.point_count(),
             .ais_warning_count = ais_data.warnings.size(),
             .protected_area_count = protected_areas.size(),
+            .run_metadata = run_metadata,
         };
 
         oceanwatchai::write_csv_report(options.csv_output_path, reports);

@@ -68,12 +68,19 @@ set(no_config_md "${TEST_WORK_DIR}/no_config.md")
 run_cli_success(
     "CLI no-config run"
     --ais "${ais_path}"
+    --run-id "cli-config-no-config"
     --output "${no_config_csv}"
     --markdown-output "${no_config_md}"
 )
 
 if(NOT EXISTS "${no_config_csv}")
     message(FATAL_ERROR "CLI no-config run did not create ${no_config_csv}")
+endif()
+
+file(READ "${no_config_md}" no_config_markdown)
+string(FIND "${no_config_markdown}" "cli-config-no-config" run_id_position)
+if(run_id_position EQUAL -1)
+    message(FATAL_ERROR "CLI no-config run did not include provided run ID in Markdown metadata")
 endif()
 
 set(default_config_csv "${TEST_WORK_DIR}/default_config.csv")

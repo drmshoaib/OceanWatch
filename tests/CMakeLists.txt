@@ -16,6 +16,7 @@ add_executable(oceanwatchai_tests
     ProtectedAreaProximityTests.cpp
     ReportWriterTests.cpp
     RiskScoringEngineTests.cpp
+    RunMetadataTests.cpp
     StatisticalAnomalyDetectorTests.cpp
 )
 

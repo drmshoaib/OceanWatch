@@ -29,6 +29,7 @@ add_library(oceanwatchai_core
     src/GeospatialUtils.cpp
     src/ProtectedAreaProximity.cpp
     src/ReportWriter.cpp
+    src/RunMetadata.cpp
     src/RiskScoringEngine.cpp
     src/StatisticalAnomalyDetector.cpp
     src/VesselTrack.cpp
