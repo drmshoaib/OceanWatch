@@ -134,6 +134,57 @@ void ensure_parent_directory(const std::filesystem::path& output_path)
     });
 }
 
+[[nodiscard]] std::vector<const AnalysisEvent*> sorted_events(const std::vector<VesselAnalysisReport>& reports)
+{
+    std::vector<const AnalysisEvent*> events;
+    for (const auto& report : reports) {
+        for (const auto& event : report.events) {
+            events.push_back(&event);
+        }
+    }
+
+    std::sort(events.begin(), events.end(), [](const AnalysisEvent* lhs, const AnalysisEvent* rhs) {
+        if (lhs->vessel_id != rhs->vessel_id) {
+            return lhs->vessel_id < rhs->vessel_id;
+        }
+        if (lhs->start_time != rhs->start_time) {
+            return lhs->start_time < rhs->start_time;
+        }
+
+        const auto lhs_type = analysis_event_type_to_string(lhs->event_type);
+        const auto rhs_type = analysis_event_type_to_string(rhs->event_type);
+        if (lhs_type != rhs_type) {
+            return lhs_type < rhs_type;
+        }
+
+        return lhs->event_id < rhs->event_id;
+    });
+
+    return events;
+}
+
+[[nodiscard]] std::string event_time_window(const AnalysisEvent& event)
+{
+    if (event.start_time == event.end_time) {
+        return event.start_time;
+    }
+
+    return event.start_time + " to " + event.end_time;
+}
+
+[[nodiscard]] std::string event_evidence_text(const AnalysisEvent& event)
+{
+    auto evidence = event.message;
+    if (event.area_name) {
+        evidence += " Protected area: " + *event.area_name;
+        if (event.area_geometry_type) {
+            evidence += " (" + std::string{geometry_type_to_string(*event.area_geometry_type)} + ")";
+        }
+        evidence += ".";
+    }
+    return evidence;
+}
+
 void write_markdown_protected_area_summaries(
     std::ostream& output,
     const std::vector<VesselAnalysisReport>& reports)
@@ -159,6 +210,38 @@ void write_markdown_protected_area_summaries(
                    << ", entered " << (visit.entered ? "yes" : "no") << "\n";
         }
         output << '\n';
+    }
+}
+
+void write_markdown_event_evidence(
+    std::ostream& output,
+    const std::vector<VesselAnalysisReport>& reports)
+{
+    output << "\n## Event Evidence\n\n";
+
+    const auto events = sorted_events(reports);
+    if (events.empty()) {
+        output << "No event-level evidence was detected.\n";
+        return;
+    }
+
+    std::string current_vessel_id;
+    for (const auto* event : events) {
+        if (event->vessel_id != current_vessel_id) {
+            if (!current_vessel_id.empty()) {
+                output << '\n';
+            }
+            current_vessel_id = event->vessel_id;
+            output << "### Vessel " << markdown_escape(current_vessel_id) << "\n\n";
+            output << "| Severity | Event Type | Time Window | Evidence |\n";
+            output << "|---|---|---|---|\n";
+        }
+
+        output << "| "
+               << markdown_escape(std::string{analysis_event_severity_to_string(event->severity)}) << " | "
+               << markdown_escape(std::string{analysis_event_type_to_string(event->event_type)}) << " | "
+               << markdown_escape(event_time_window(*event)) << " | "
+               << markdown_escape(event_evidence_text(*event)) << " |\n";
     }
 }
 
@@ -304,6 +387,7 @@ void write_markdown_report(
     }
 
     write_markdown_protected_area_summaries(output, sorted_reports);
+    write_markdown_event_evidence(output, reports);
 
     output << "\n## High-Risk Explanations\n\n";
     if (high_risk_count == 0) {

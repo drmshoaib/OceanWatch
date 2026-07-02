@@ -64,4 +64,4 @@ Optional event context fields are emitted as `null` when absent.
 
 ## Notes
 
-The JSON report uses the same deterministic analysis results as the CSV and Markdown outputs. Event evidence is additive and does not change risk scoring. GeoJSON and Markdown event output are deferred.
+The JSON report uses the same deterministic analysis results as the CSV and Markdown outputs. Event evidence is additive and does not change risk scoring. GeoJSON and Markdown reports also expose event evidence for map and analyst review.

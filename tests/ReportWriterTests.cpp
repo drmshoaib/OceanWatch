@@ -66,10 +66,47 @@ oceanwatchai::VesselAnalysisReport make_report()
         .explanations = {"entered \"Comma, Reserve\""},
     };
 
+    std::vector<oceanwatchai::AnalysisEvent> events{
+        oceanwatchai::AnalysisEvent{
+            .event_id = "FV-REPORT-001:AIS_GAP:0:1",
+            .event_type = oceanwatchai::AnalysisEventType::AISGap,
+            .severity = oceanwatchai::AnalysisEventSeverity::High,
+            .vessel_id = "FV-REPORT-001",
+            .start_time = "2026-06-16T05:00:00Z",
+            .end_time = "2026-06-16T08:00:00Z",
+            .duration_hours = 3.0,
+            .start_point_index = 0,
+            .end_point_index = 1,
+            .point_count = 2,
+            .start_coordinate = oceanwatchai::GeoCoordinate{.latitude = 51.5, .longitude = 1.4},
+            .end_coordinate = oceanwatchai::GeoCoordinate{.latitude = 51.6, .longitude = 1.5},
+            .gap_hours = 3.0,
+            .message = "AIS gap of 3.0 hours detected.",
+        },
+        oceanwatchai::AnalysisEvent{
+            .event_id = "FV-REPORT-001:PROTECTED_AREA_ENTRY:1:1:Comma, Reserve",
+            .event_type = oceanwatchai::AnalysisEventType::ProtectedAreaEntry,
+            .severity = oceanwatchai::AnalysisEventSeverity::High,
+            .vessel_id = "FV-REPORT-001",
+            .start_time = "2026-06-16T08:00:00Z",
+            .end_time = "2026-06-16T08:00:00Z",
+            .duration_hours = 0.0,
+            .start_point_index = 1,
+            .end_point_index = 1,
+            .point_count = 1,
+            .start_coordinate = oceanwatchai::GeoCoordinate{.latitude = 51.6, .longitude = 1.5},
+            .end_coordinate = oceanwatchai::GeoCoordinate{.latitude = 51.6, .longitude = 1.5},
+            .area_name = std::string{"Comma, Reserve"},
+            .area_geometry_type = oceanwatchai::ProtectedAreaGeometryType::Circle,
+            .message = "Vessel entered protected area Comma, Reserve.",
+        },
+    };
+
     return oceanwatchai::VesselAnalysisReport{
         .features = std::move(features),
         .risk_score = std::move(risk),
         .protected_area_result = std::move(protected_area),
+        .events = std::move(events),
     };
 }
 
@@ -137,6 +174,17 @@ TEST_CASE("Report writer creates compact CSV and GitHub Markdown reports")
     CHECK(markdown.find("| 1 | FV-REPORT-001 | 76.00 | Critical |") != std::string::npos);
     CHECK(markdown.find("## Protected-Area Summaries") != std::string::npos);
     CHECK(markdown.find("- Area: Comma, Reserve (Circle)") != std::string::npos);
+    CHECK(markdown.find("## Event Evidence") != std::string::npos);
+    CHECK(markdown.find("### Vessel FV-REPORT-001") != std::string::npos);
+    CHECK(markdown.find("| Severity | Event Type | Time Window | Evidence |") != std::string::npos);
+    CHECK(
+        markdown.find(
+            "| High | AIS_GAP | 2026-06-16T05:00:00Z to 2026-06-16T08:00:00Z | AIS gap of 3.0 hours detected. |") !=
+        std::string::npos);
+    CHECK(
+        markdown.find(
+            "| High | PROTECTED_AREA_ENTRY | 2026-06-16T08:00:00Z | Vessel entered protected area Comma, Reserve. Protected area: Comma, Reserve (Circle). |") !=
+        std::string::npos);
     CHECK(markdown.find("## High-Risk Explanations") != std::string::npos);
     CHECK(markdown.find("### FV-REPORT-001") != std::string::npos);
     CHECK(markdown.find("- quoted \"risk\", explanation") != std::string::npos);
@@ -145,6 +193,32 @@ TEST_CASE("Report writer creates compact CSV and GitHub Markdown reports")
     const auto custom_markdown = read_file(custom_markdown_path);
     CHECK(custom_markdown.find("| FV-REPORT-001 | 76.00 | Critical | 25.00 | 0.00 | 50.00 | 25.00 | 17.50 | 40.00 |") !=
           std::string::npos);
+
+    std::filesystem::remove_all(output_dir);
+}
+
+TEST_CASE("Markdown report explains when no event-level evidence is detected")
+{
+    const auto output_dir = std::filesystem::temp_directory_path() / "oceanwatchai_report_writer_no_events_tests";
+    std::filesystem::remove_all(output_dir);
+    const auto markdown_path = output_dir / "risk_report.md";
+
+    auto report = make_report();
+    report.events.clear();
+    const std::vector<oceanwatchai::VesselAnalysisReport> reports{std::move(report)};
+
+    oceanwatchai::write_markdown_report(
+        markdown_path,
+        oceanwatchai::ReportMetadata{
+            .ais_path = "data/sample/sample_ais.csv",
+            .ais_point_count = 8,
+            .protected_area_count = 0,
+        },
+        reports);
+
+    const auto markdown = read_file(markdown_path);
+    CHECK(markdown.find("## Event Evidence") != std::string::npos);
+    CHECK(markdown.find("No event-level evidence was detected.") != std::string::npos);
 
     std::filesystem::remove_all(output_dir);
 }
