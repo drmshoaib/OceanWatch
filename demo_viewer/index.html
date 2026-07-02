@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>OceanWatchAI Demo Viewer</title>
+    <link
+      rel="stylesheet"
+      href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      integrity="sha256-p4NxAoJBhIINfQPD0xux2k5h6EOkR6R4bG1bZ7/5R8I="
+      crossorigin=""
+    >
+    <link rel="stylesheet" href="styles.css">
+  </head>
+  <body>
+    <header class="app-header">
+      <div>
+        <p class="eyebrow">Local static report viewer</p>
+        <h1>OceanWatchAI</h1>
+        <p class="subtitle">Phase 1 MVP Engine Demo</p>
+      </div>
+      <nav class="file-links" aria-label="Generated report files">
+        <a href="../reports/risk_report.csv">reports/risk_report.csv</a>
+        <a href="../reports/risk_report.md">reports/risk_report.md</a>
+        <a href="../reports/risk_report.json">reports/risk_report.json</a>
+        <a href="../reports/tracks.geojson">reports/tracks.geojson</a>
+      </nav>
+    </header>
+
+    <main>
+      <section id="status-panel" class="status-panel" hidden></section>
+
+      <section class="section metadata-section">
+        <div class="section-heading">
+          <h2>Run Metadata</h2>
+          <p>Provenance from the Phase 1 JSON report.</p>
+        </div>
+        <dl id="metadata-grid" class="metadata-grid"></dl>
+      </section>
+
+      <section class="summary-grid" aria-label="Run summary">
+        <article class="summary-card">
+          <span>Vessels</span>
+          <strong id="summary-vessel-count">-</strong>
+        </article>
+        <article class="summary-card">
+          <span>Warnings</span>
+          <strong id="summary-warning-count">-</strong>
+        </article>
+        <article class="summary-card">
+          <span>Highest Risk</span>
+          <strong id="summary-highest-risk-score">-</strong>
+        </article>
+        <article class="summary-card">
+          <span>Highest Band</span>
+          <strong id="summary-highest-risk-band">-</strong>
+        </article>
+        <article class="summary-card">
+          <span>High / Critical</span>
+          <strong id="summary-high-critical-count">-</strong>
+        </article>
+      </section>
+
+      <section class="section map-section">
+        <div class="section-heading">
+          <h2>Vessel Tracks</h2>
+          <p>Map-ready GeoJSON rendered from reports/tracks.geojson.</p>
+        </div>
+        <div id="map" class="map-panel" role="img" aria-label="Map of vessel tracks"></div>
+        <p id="map-message" class="inline-message" hidden></p>
+      </section>
+
+      <section class="section">
+        <div class="section-heading">
+          <h2>Risk-Ranked Vessels</h2>
+          <p>Sorted by descending risk score.</p>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>vessel_id</th>
+                <th>risk_score</th>
+                <th>risk_band</th>
+                <th>point_count</th>
+                <th>total_distance_km</th>
+                <th>max_gap_hours</th>
+                <th>low_speed_fraction</th>
+                <th>turning_fraction</th>
+              </tr>
+            </thead>
+            <tbody id="vessel-table-body"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="section-heading">
+          <h2>Warnings</h2>
+          <p>Recoverable structured warnings captured during ingestion.</p>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>code</th>
+                <th>severity</th>
+                <th>row_number</th>
+                <th>vessel_id</th>
+                <th>message</th>
+              </tr>
+            </thead>
+            <tbody id="warnings-table-body"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+
+    <template id="missing-reports-template">
+      <div class="missing-reports">
+        <h2>No reports found. Generate Phase 1 outputs first.</h2>
+        <p>Run this from the repository root, then refresh this page:</p>
+        <pre><code>.\out\build\vs2026-debug\Debug\OceanWatchAI.exe --ais data/sample/sample_ais.csv --protected-areas data/sample/protected_areas.csv --config configs/default_config.json --run-id local-demo-001 --csv-output reports/risk_report.csv --markdown-output reports/risk_report.md --json-output reports/risk_report.json --geojson-output reports/tracks.geojson</code></pre>
+      </div>
+    </template>
+
+    <script
+      src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+      integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+      crossorigin=""
+    ></script>
+    <script src="app.js"></script>
+  </body>
+</html>

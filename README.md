@@ -266,6 +266,7 @@ C++ is a good fit for this prototype because maritime trajectory analysis can be
 - [Warnings and errors](docs/warnings_and_errors.md)
 - [JSON output](docs/json_output.md)
 - [GeoJSON output](docs/geojson_output.md)
+- [Local demo viewer](docs/local_demo_viewer.md)
 - [Geospatial methods](docs/geospatial_methods.md)
 - [Risk model](docs/risk_model.md)
 - [Testing strategy](docs/testing.md)
@@ -353,6 +354,26 @@ To also write GeoJSON vessel tracks for map visualisation:
 ```
 
 `--output` remains a legacy alias for `--csv-output`, and `--text-output` remains a legacy alias for `--markdown-output`.
+
+## Local Demo Viewer
+
+A static localhost demo viewer is available in `demo_viewer/`. It reads `reports/risk_report.json` and `reports/tracks.geojson`, shows run metadata, summary cards, risk-ranked vessels, structured warnings, report links, and a Leaflet map of vessel tracks. This is a local demo utility, not the production frontend.
+
+Generate the Phase 1 outputs:
+
+```powershell
+.\out\build\vs2026-debug\Debug\OceanWatchAI.exe --ais data/sample/sample_ais.csv --protected-areas data/sample/protected_areas.csv --config configs/default_config.json --run-id local-demo-001 --csv-output reports/risk_report.csv --markdown-output reports/risk_report.md --json-output reports/risk_report.json --geojson-output reports/tracks.geojson
+```
+
+Serve from the repository root:
+
+```powershell
+python -m http.server 8080
+```
+
+Open `http://localhost:8080/demo_viewer/`.
+
+More detail: [docs/local_demo_viewer.md](docs/local_demo_viewer.md)
 
 For help:
 
