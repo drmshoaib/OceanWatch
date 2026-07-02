@@ -1,6 +1,7 @@
 #include "oceanwatchai/ProtectedAreaProximity.hpp"
 
 #include "oceanwatchai/GeospatialUtils.hpp"
+#include "oceanwatchai/PolygonGeometry.hpp"
 
 #include <array>
 #include <charconv>
@@ -201,6 +202,20 @@ constexpr std::array<std::string_view, 4> kRequiredColumns{
     return output.str();
 }
 
+[[nodiscard]] GeoCoordinate point_coordinate(const AISPoint& point) noexcept
+{
+    return GeoCoordinate{
+        .latitude = point.latitude,
+        .longitude = point.longitude,
+    };
+}
+
+[[nodiscard]] bool is_polygonal_area(const ProtectedArea& area) noexcept
+{
+    return area.geometry_type == ProtectedAreaGeometryType::Polygon ||
+           area.geometry_type == ProtectedAreaGeometryType::MultiPolygon;
+}
+
 } // namespace
 
 double ProtectedAreaProximityResult::total_time_inside_hours() const noexcept
@@ -284,12 +299,22 @@ ProtectedAreaProximityAnalyzer::ProtectedAreaProximityAnalyzer(
 
 bool ProtectedAreaProximityAnalyzer::is_inside(const AISPoint& point, const ProtectedArea& area) const
 {
+    if (is_polygonal_area(area)) {
+        return point_in_protected_area_polygons(point_coordinate(point), area);
+    }
+
     return haversine_distance_km(point.latitude, point.longitude, area.centre_latitude, area.centre_longitude) <=
            area.radius_km;
 }
 
 bool ProtectedAreaProximityAnalyzer::is_near(const AISPoint& point, const ProtectedArea& area) const
 {
+    if (is_polygonal_area(area)) {
+        const auto coordinate = point_coordinate(point);
+        return !point_in_protected_area_polygons(coordinate, area) &&
+               distance_to_protected_area_boundary_km(coordinate, area) <= near_buffer_km_;
+    }
+
     const auto distance_km =
         haversine_distance_km(point.latitude, point.longitude, area.centre_latitude, area.centre_longitude);
     return distance_km > area.radius_km && distance_km <= area.radius_km + near_buffer_km_;

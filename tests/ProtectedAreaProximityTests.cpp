@@ -53,6 +53,36 @@ bool contains_text(const std::vector<std::string>& values, std::string_view text
     return false;
 }
 
+oceanwatchai::ProtectedAreaRing square_ring(
+    double min_latitude,
+    double min_longitude,
+    double max_latitude,
+    double max_longitude)
+{
+    return oceanwatchai::ProtectedAreaRing{
+        .coordinates = {
+            oceanwatchai::GeoCoordinate{.latitude = min_latitude, .longitude = min_longitude},
+            oceanwatchai::GeoCoordinate{.latitude = min_latitude, .longitude = max_longitude},
+            oceanwatchai::GeoCoordinate{.latitude = max_latitude, .longitude = max_longitude},
+            oceanwatchai::GeoCoordinate{.latitude = max_latitude, .longitude = min_longitude},
+            oceanwatchai::GeoCoordinate{.latitude = min_latitude, .longitude = min_longitude},
+        },
+    };
+}
+
+oceanwatchai::ProtectedArea polygon_area()
+{
+    return oceanwatchai::ProtectedArea{
+        .name = "Polygon Reserve",
+        .geometry_type = oceanwatchai::ProtectedAreaGeometryType::Polygon,
+        .polygons = {
+            oceanwatchai::ProtectedAreaPolygon{
+                .exterior = square_ring(0.0, 0.0, 1.0, 1.0),
+            },
+        },
+    };
+}
+
 } // namespace
 
 TEST_CASE("Protected area CSV loader parses valid reference data")
@@ -110,6 +140,59 @@ TEST_CASE("Protected area analyzer detects point entry and near-zone proximity")
     CHECK(entered_areas.front() == "Equator Reserve");
 }
 
+TEST_CASE("Protected area analyzer detects polygon inside, near, and far points")
+{
+    const auto area = polygon_area();
+    const oceanwatchai::ProtectedAreaProximityAnalyzer analyzer{20.0};
+
+    const auto inside_point = make_point("2026-06-16T05:00:00Z", 0.5, 0.5);
+    const auto near_point = make_point("2026-06-16T05:00:00Z", 0.5, 1.1);
+    const auto far_point = make_point("2026-06-16T05:00:00Z", 0.5, 2.0);
+
+    CHECK(analyzer.is_inside(inside_point, area));
+    CHECK_FALSE(analyzer.is_near(inside_point, area));
+    CHECK_FALSE(analyzer.is_inside(near_point, area));
+    CHECK(analyzer.is_near(near_point, area));
+    CHECK_FALSE(analyzer.is_inside(far_point, area));
+    CHECK_FALSE(analyzer.is_near(far_point, area));
+}
+
+TEST_CASE("Protected area analyzer respects polygon holes")
+{
+    const oceanwatchai::ProtectedArea area{
+        .name = "Polygon Reserve With Hole",
+        .geometry_type = oceanwatchai::ProtectedAreaGeometryType::Polygon,
+        .polygons = {
+            oceanwatchai::ProtectedAreaPolygon{
+                .exterior = square_ring(0.0, 0.0, 4.0, 4.0),
+                .holes = {square_ring(1.0, 1.0, 2.0, 2.0)},
+            },
+        },
+    };
+    const oceanwatchai::ProtectedAreaProximityAnalyzer analyzer{20.0};
+
+    CHECK(analyzer.is_inside(make_point("2026-06-16T05:00:00Z", 0.5, 0.5), area));
+    CHECK_FALSE(analyzer.is_inside(make_point("2026-06-16T05:00:00Z", 1.5, 1.5), area));
+    CHECK(analyzer.is_near(make_point("2026-06-16T05:00:00Z", 1.05, 1.5), area));
+}
+
+TEST_CASE("Protected area analyzer detects multipolygon entry")
+{
+    const oceanwatchai::ProtectedArea area{
+        .name = "MultiPolygon Reserve",
+        .geometry_type = oceanwatchai::ProtectedAreaGeometryType::MultiPolygon,
+        .polygons = {
+            oceanwatchai::ProtectedAreaPolygon{.exterior = square_ring(0.0, 0.0, 1.0, 1.0)},
+            oceanwatchai::ProtectedAreaPolygon{.exterior = square_ring(10.0, 10.0, 11.0, 11.0)},
+        },
+    };
+    const oceanwatchai::ProtectedAreaProximityAnalyzer analyzer{20.0};
+
+    CHECK(analyzer.is_inside(make_point("2026-06-16T05:00:00Z", 0.5, 0.5), area));
+    CHECK(analyzer.is_inside(make_point("2026-06-16T05:00:00Z", 10.5, 10.5), area));
+    CHECK_FALSE(analyzer.is_inside(make_point("2026-06-16T05:00:00Z", 5.0, 5.0), area));
+}
+
 TEST_CASE("Protected area analyzer estimates time inside and near protected areas")
 {
     const std::vector<oceanwatchai::ProtectedArea> areas{
@@ -140,6 +223,32 @@ TEST_CASE("Protected area analyzer estimates time inside and near protected area
     CHECK(visit.time_near_hours == Catch::Approx(1.5));
     CHECK(result.total_time_inside_hours() == Catch::Approx(1.5));
     CHECK(result.total_time_near_hours() == Catch::Approx(1.5));
+    CHECK(contains_text(result.explanations, "entered protected area"));
+    CHECK(contains_text(result.explanations, "loitered inside"));
+    CHECK(contains_text(result.explanations, "loitered near"));
+}
+
+TEST_CASE("Protected area analyzer uses endpoint time approximation for polygon areas")
+{
+    const std::vector<oceanwatchai::ProtectedArea> areas{polygon_area()};
+    const auto track = make_track({
+        make_point("2026-06-16T00:00:00Z", 0.5, 0.5),
+        make_point("2026-06-16T01:00:00Z", 0.5, 0.5),
+        make_point("2026-06-16T02:00:00Z", 0.5, 1.1),
+        make_point("2026-06-16T03:00:00Z", 0.5, 1.1),
+    });
+
+    const oceanwatchai::ProtectedAreaProximityAnalyzer analyzer{20.0, 1.0};
+    const auto result = analyzer.analyze_track(track, areas);
+
+    REQUIRE(result.visits.size() == 1);
+    const auto& visit = result.visits.front();
+    CHECK(visit.area_name == "Polygon Reserve");
+    CHECK(visit.entered);
+    CHECK(visit.points_inside == 2);
+    CHECK(visit.points_near == 2);
+    CHECK(visit.time_inside_hours == Catch::Approx(1.5));
+    CHECK(visit.time_near_hours == Catch::Approx(1.5));
     CHECK(contains_text(result.explanations, "entered protected area"));
     CHECK(contains_text(result.explanations, "loitered inside"));
     CHECK(contains_text(result.explanations, "loitered near"));
