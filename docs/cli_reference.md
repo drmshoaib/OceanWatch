@@ -12,7 +12,7 @@ OceanWatchAI --ais <ais.csv> [options]
 
 ## Optional Inputs
 
-- `--protected-areas <path>`: protected-area CSV file.
+- `--protected-areas <path>`: protected-area reference file. `.csv` loads circle definitions; `.geojson` and `.json` load GeoJSON Polygon/MultiPolygon boundaries.
 - `--config <path>`: JSON analysis config file.
 - `--run-id <id>`: explicit run identifier for metadata.
 - `--fail-on-warnings`: return a data/config error when recoverable AIS warnings are produced.

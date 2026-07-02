@@ -3,6 +3,7 @@
 #include "oceanwatchai/FeatureExtractor.hpp"
 #include "oceanwatchai/GeoJsonWriter.hpp"
 #include "oceanwatchai/JsonReportWriter.hpp"
+#include "oceanwatchai/ProtectedAreaGeoJsonLoader.hpp"
 #include "oceanwatchai/ProtectedAreaProximity.hpp"
 #include "oceanwatchai/ReportWriter.hpp"
 #include "oceanwatchai/RiskScoringEngine.hpp"
@@ -10,6 +11,8 @@
 #include "oceanwatchai/Version.hpp"
 
 #include <cstdlib>
+#include <algorithm>
+#include <cctype>
 #include <exception>
 #include <filesystem>
 #include <iostream>
@@ -61,7 +64,7 @@ Required:
   --ais <path>                 AIS CSV file with vessel trajectory points.
 
 Optional:
-  --protected-areas <path>     Optional protected-area CSV file.
+  --protected-areas <path>     Optional protected-area CSV, GeoJSON, or JSON file.
   --config <path>              Optional JSON analysis config file.
   --run-id <id>                Optional run identifier for reproducible metadata.
   --csv-output <path>          Preferred CSV report output path.
@@ -177,6 +180,31 @@ void set_markdown_output_path(CliOptions& options, std::filesystem::path output_
     return markdown_path;
 }
 
+[[nodiscard]] std::string lower_extension(const std::filesystem::path& path)
+{
+    auto extension = path.extension().string();
+    std::ranges::transform(extension, extension.begin(), [](unsigned char ch) {
+        return static_cast<char>(std::tolower(ch));
+    });
+    return extension;
+}
+
+[[nodiscard]] std::vector<oceanwatchai::ProtectedArea> load_protected_areas(
+    const std::filesystem::path& protected_areas_path)
+{
+    const auto extension = lower_extension(protected_areas_path);
+    if (extension == ".csv") {
+        return oceanwatchai::load_protected_areas_csv(protected_areas_path);
+    }
+    if (extension == ".geojson" || extension == ".json") {
+        return oceanwatchai::load_protected_areas_geojson(protected_areas_path);
+    }
+
+    throw oceanwatchai::ProtectedAreaGeoJsonError{
+        "Unsupported protected-area file extension '" + extension +
+        "'. Expected .csv, .geojson, or .json"};
+}
+
 [[nodiscard]] std::vector<oceanwatchai::VesselAnalysisReport> analyse_vessels(
     const std::vector<oceanwatchai::VesselTrack>& tracks,
     const std::vector<oceanwatchai::ProtectedArea>& protected_areas,
@@ -262,7 +290,7 @@ int main(int argc, char* argv[])
 
         std::vector<oceanwatchai::ProtectedArea> protected_areas;
         if (options.protected_areas_path) {
-            protected_areas = oceanwatchai::load_protected_areas_csv(*options.protected_areas_path);
+            protected_areas = load_protected_areas(*options.protected_areas_path);
         }
 
         const auto reports =
@@ -338,6 +366,9 @@ int main(int argc, char* argv[])
         print_error(error);
         return static_cast<int>(ExitCode::InputDataOrConfigError);
     } catch (const oceanwatchai::ProtectedAreaCsvError& error) {
+        print_error(error);
+        return static_cast<int>(ExitCode::InputDataOrConfigError);
+    } catch (const oceanwatchai::ProtectedAreaGeoJsonError& error) {
         print_error(error);
         return static_cast<int>(ExitCode::InputDataOrConfigError);
     } catch (const oceanwatchai::OutputWriteError& error) {

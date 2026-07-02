@@ -71,6 +71,10 @@ target_link_libraries(OceanWatchAI
     PRIVATE OceanWatchAI::oceanwatchai
 )
 
+if(MSVC)
+    target_compile_options(OceanWatchAI PRIVATE /FS)
+endif()
+
 set_target_properties(OceanWatchAI PROPERTIES
     VS_DEBUGGER_WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
 )

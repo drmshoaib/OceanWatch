@@ -86,6 +86,16 @@ add_test(
 )
 
 add_test(
+    NAME cli_protected_areas
+    COMMAND
+        "${CMAKE_COMMAND}"
+        "-DCLI_EXECUTABLE=$<TARGET_FILE:OceanWatchAI>"
+        "-DSOURCE_DIR=${PROJECT_SOURCE_DIR}"
+        "-DTEST_WORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/cli_protected_areas"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/CliProtectedAreasIntegrationTest.cmake
+)
+
+add_test(
     NAME cli_stability
     COMMAND
         "${CMAKE_COMMAND}"

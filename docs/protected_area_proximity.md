@@ -1,39 +1,35 @@
 # Protected Area Proximity
 
-OceanWatchAI uses a lightweight protected-area proximity module for prototype maritime analysis. It checks AIS points and vessel tracks against simple circular protected areas.
+OceanWatchAI uses a lightweight protected-area proximity module for maritime analysis. It supports the original CSV circle format and GeoJSON Polygon/MultiPolygon protected-area boundaries through the same `--protected-areas <path>` CLI flag.
 
-## Protected Area Model
+## Input Formats
 
-Each area is represented as:
-
-```text
-name
-centre_latitude
-centre_longitude
-radius_km
-```
-
-This is a deliberate approximation. Real marine protected areas are usually polygons with complex boundaries, seasonal closures, and legal definitions. Circular areas are useful here for transparent prototype behaviour and unit-testable trajectory features.
-
-## CSV Format
-
-Protected areas are loaded from CSV with this header:
+CSV circle files use this header:
 
 ```text
 name,centre_latitude,centre_longitude,radius_km
 ```
 
+GeoJSON files must be FeatureCollections whose features have `Polygon` or `MultiPolygon` geometry. Coordinates follow standard GeoJSON order, `[longitude, latitude]`, and are converted internally to latitude/longitude coordinates.
+
+Supported extensions:
+
+- `.csv`: circular protected areas
+- `.geojson`: polygon protected areas
+- `.json`: polygon protected areas
+
 Malformed protected-area reference data is treated as a file-level error. This differs from AIS trajectory rows, where malformed operational records can be skipped with warnings.
 
 ## Entry And Near-Zone Checks
 
-An AIS point is inside a protected area when its Haversine distance from the area centre is less than or equal to `radius_km`.
+For circular areas, an AIS point is inside when its Haversine distance from the area centre is less than or equal to `radius_km`.
 
-An AIS point is near a protected area when it is outside the area but within:
+For polygon areas, an AIS point is inside when it falls inside a Polygon or any part of a MultiPolygon. Holes are respected.
 
-```text
-radius_km + near_buffer_km
-```
+Near-zone handling:
+
+- circle: outside the circle but within `radius_km + near_buffer_km`
+- polygon: outside the polygon but within `near_buffer_km` of the polygon boundary
 
 The default near buffer is `5 km`.
 
@@ -47,7 +43,13 @@ Track-level time is estimated from consecutive AIS point pairs:
 
 The same endpoint approximation is used for the near zone, excluding points that are already inside the protected area.
 
-This is not a geometric line-intersection calculation. It is a simple, explainable approximation suitable for early-stage AIS intelligence features.
+This is not a geometric line-intersection calculation. It is a simple, explainable approximation suitable for MVP-scale AIS intelligence features.
+
+## Geometry Limitations
+
+Polygon inside checks use lightweight ray casting. Polygon boundary distance uses an approximate local equirectangular projection. This is appropriate for local proximity screening, but not legal or survey-grade boundary measurement.
+
+Protected-area polygons are input-only for now. Output GeoJSON still contains vessel tracks and protected-area summary properties, not protected-area polygon features.
 
 ## Loitering Explanations
 

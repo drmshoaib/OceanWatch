@@ -25,7 +25,7 @@ This project is intentionally scoped to AIS trajectory data. It does not process
 - Configurable feature extraction for low-speed behaviour, turning, AIS gaps, duration, and distance
 - Configurable deterministic risk scoring with component explanations and risk bands
 - Lightweight z-score and median absolute deviation anomaly detection
-- Simple circular protected-area proximity analysis
+- Protected-area proximity for CSV circle definitions and GeoJSON Polygon/MultiPolygon boundaries
 - Run metadata, run IDs, config hashes, and provenance fields
 - CSV, GitHub-friendly Markdown, structured JSON, and GeoJSON track output
 - Stable CLI flags for backend/API orchestration
@@ -35,7 +35,7 @@ This project is intentionally scoped to AIS trajectory data. It does not process
 
 Phase 1 hardening is complete. OceanWatchAI is now a hardened CLI analysis engine that can be called from scripts, jobs, or a future backend service. It is suitable as the analysis core behind a FastAPI service or dashboard workflow, but it is not yet a full web application, live AIS service, or analyst UI.
 
-Current engine capabilities include AIS CSV ingestion, configurable feature extraction, configurable deterministic risk scoring, circular protected-area proximity, structured warnings, run metadata and provenance, and CSV, Markdown, JSON, and GeoJSON outputs.
+Current engine capabilities include AIS CSV ingestion, configurable feature extraction, configurable deterministic risk scoring, protected-area proximity, structured warnings, run metadata and provenance, and CSV, Markdown, JSON, and GeoJSON outputs.
 
 ## Visual Overview
 
@@ -250,7 +250,7 @@ The current project is a command-line prototype, so these are screenshot-style p
 - **Feature engineering:** distance, duration, speed summaries, low-speed fraction, turning fraction, AIS gaps
 - **Risk scoring:** deterministic weighted rule model with component scores and explanations
 - **Statistical anomaly detection:** optional z-score and robust median absolute deviation against fleet baselines
-- **Protected-area proximity:** simple circular area approximation with inside/near timing estimates
+- **Protected-area proximity:** CSV circle and GeoJSON Polygon/MultiPolygon inputs with inside/near timing estimates
 - **Testing:** focused Catch2 unit tests across data loading, math, features, scoring, reporting, and edge cases
 
 ## Why C++
@@ -261,6 +261,7 @@ C++ is a good fit for this prototype because maritime trajectory analysis can be
 
 - [System architecture](docs/system_architecture.md)
 - [Phase 1 engine hardening](docs/phase_1_engine_hardening.md)
+- [Phase 2 polygon protected areas](docs/phase_2_polygon_protected_areas.md)
 - [Configuration](docs/configuration.md)
 - [CLI reference](docs/cli_reference.md)
 - [Warnings and errors](docs/warnings_and_errors.md)
@@ -322,6 +323,8 @@ To run with the checked-in default JSON configuration:
   --config configs\default_config.json `
   --csv-output reports\risk_report.csv
 ```
+
+`--protected-areas` accepts `.csv` circle definitions and `.geojson` / `.json` Polygon or MultiPolygon FeatureCollections.
 
 To choose the Markdown path explicitly:
 
@@ -395,7 +398,7 @@ configs/         Runtime analysis configuration defaults
 ## Limitations
 
 - AIS data can be missing, spoofed, delayed, or intentionally disabled.
-- The current protected-area model uses circles, not legal polygon boundaries.
+- Protected-area polygon distance checks use lightweight approximate geometry, not legal/survey-grade geodesics.
 - The route anomaly component is a lightweight statistical/proxy signal, not a trained behavioural model.
 - The CLI currently uses the default route-anomaly proxy; z-score/MAD anomaly scoring is available as a library module.
 - The system does not use satellite imagery, radar, weather, ownership records, licensing records, or catch documentation.
@@ -403,7 +406,7 @@ configs/         Runtime analysis configuration defaults
 
 ## Future Work
 
-- Polygon-based protected areas and maritime boundaries
+- Protected-area geometry output layers and maritime boundaries
 - Larger AIS datasets and streaming ingestion
 - Vessel-type-aware baselines
 - More realistic route anomaly models
