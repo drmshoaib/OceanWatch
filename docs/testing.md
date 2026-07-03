@@ -95,6 +95,8 @@ The backend tests cover:
 - engine command construction and missing executable errors
 - optional real-engine API smoke coverage when a compiled `OceanWatchAI` executable is available
 - persisted completed-run reopening after generated JSON and GeoJSON files are removed
+- run-history ordering/filtering for dashboard use
+- Alembic initial migration smoke coverage
 
 ## Offline Test Runner
 

@@ -11,6 +11,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - FastAPI backend foundation for API-driven analysis runs, file upload, status checks, vessel leaderboard/detail responses, and report download.
 - Backend service documentation and tests covering API hardening, checked-in sample output fixtures, and optional real-engine smoke execution.
 - SQLAlchemy persistence foundation for analysis runs, uploaded files, generated reports, vessels, events, warnings, and GeoJSON map features.
+- Run-history API for dashboard workflows and Alembic initial migration scaffolding.
 - GitHub Actions CI workflow for Windows and Ubuntu CMake builds.
 - Contributor guide for local setup, testing expectations, and documentation standards.
 - MIT license.

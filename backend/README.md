@@ -39,6 +39,7 @@ $env:OCEANWATCHAI_DATABASE_URL = "sqlite:///C:/path/to/backend_data/oceanwatch.s
 
 - `GET /health`
 - `POST /analysis-runs`
+- `GET /analysis-runs`
 - `GET /analysis-runs/{run_id}`
 - `GET /analysis-runs/{run_id}/vessels`
 - `GET /analysis-runs/{run_id}/vessels/{vessel_id}`
@@ -70,3 +71,13 @@ Once dependencies have been installed and the C++ test tree exists, run the offl
 This avoids network access and uses the existing `.venv` plus existing CMake build output.
 
 The backend test suite includes API unit tests with a fake engine runner and a real-engine smoke test that skips when no compiled `OceanWatchAI` executable is available.
+
+## Migrations
+
+Apply the initial persistence schema with Alembic:
+
+```powershell
+python -m alembic -c backend\alembic.ini upgrade head
+```
+
+Use `OCEANWATCHAI_DATABASE_URL` to point migrations at a specific database.

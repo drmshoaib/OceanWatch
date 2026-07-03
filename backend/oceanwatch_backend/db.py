@@ -14,6 +14,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    desc,
     create_engine,
     select,
 )
@@ -220,6 +221,25 @@ class AnalysisRepository:
                 "error": run.error,
             }
 
+    def list_runs(self, limit: int = 50, offset: int = 0, status: str | None = None) -> tuple[list[dict[str, Any]], int]:
+        with self.database.session() as session:
+            query = select(AnalysisRunRecord)
+            count_query = select(AnalysisRunRecord.id)
+            if status is not None:
+                query = query.where(AnalysisRunRecord.status == status)
+                count_query = count_query.where(AnalysisRunRecord.status == status)
+
+            total_count = len(list(session.scalars(count_query)))
+            runs = [
+                self._history_item(record)
+                for record in session.scalars(
+                    query.order_by(desc(AnalysisRunRecord.updated_at), desc(AnalysisRunRecord.created_at))
+                    .offset(offset)
+                    .limit(limit)
+                )
+            ]
+            return runs, total_count
+
     def load_run_state(self, run_id: str) -> str | None:
         with self.database.session() as session:
             return session.scalar(
@@ -270,6 +290,21 @@ class AnalysisRepository:
                 "events": events,
                 "geojson_features": features,
             }
+
+    def _history_item(self, record: AnalysisRunRecord) -> dict[str, Any]:
+        summary = record.summary_json or {}
+        return {
+            "run_id": record.run_id,
+            "status": record.status,
+            "created_at": record.created_at,
+            "updated_at": record.updated_at,
+            "vessel_count": summary.get("vessel_count"),
+            "warning_count": summary.get("warning_count"),
+            "event_count": summary.get("event_count"),
+            "highest_risk_score": summary.get("highest_risk_score"),
+            "highest_risk_band": summary.get("highest_risk_band"),
+            "error": record.error,
+        }
 
     def _get_or_create_run(self, session: Session, run_id: str) -> AnalysisRunRecord:
         run = session.scalar(select(AnalysisRunRecord).where(AnalysisRunRecord.run_id == run_id))

@@ -55,9 +55,9 @@ A FastAPI backend foundation is available under `backend/`. It accepts AIS CSV u
 
 ## Persistence Status
 
-The backend now includes a SQLAlchemy persistence foundation. SQLite is the default local database, with `OCEANWATCHAI_DATABASE_URL` available for PostgreSQL-compatible deployments later. Completed analysis runs persist run metadata, uploaded-file records, generated-report records, vessel payloads, event payloads, warnings, and GeoJSON map features so status, leaderboard, and vessel-detail endpoints can reopen completed runs from the database.
+The backend now includes a SQLAlchemy persistence foundation. SQLite is the default local database, with `OCEANWATCHAI_DATABASE_URL` available for PostgreSQL-compatible deployments later. Completed analysis runs persist run metadata, uploaded-file records, generated-report records, vessel payloads, event payloads, warnings, and GeoJSON map features so run history, status, leaderboard, and vessel-detail endpoints can reopen completed runs from the database.
 
-PostgreSQL/PostGIS migrations, spatial database operations, authentication, and durable job processing remain future MVP work.
+Alembic migration scaffolding is available for the initial backend schema. PostgreSQL/PostGIS spatial database operations, authentication, and durable job processing remain future MVP work.
 
 ## Visual Overview
 

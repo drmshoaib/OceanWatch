@@ -20,6 +20,25 @@ class RunCreatedResponse(BaseModel):
     links: RunLinks
 
 
+class RunHistoryItem(BaseModel):
+    run_id: str
+    status: RunState
+    created_at: str
+    updated_at: str
+    vessel_count: int | None = None
+    warning_count: int | None = None
+    event_count: int | None = None
+    highest_risk_score: float | None = None
+    highest_risk_band: str | None = None
+    error: str | None = None
+    links: RunLinks
+
+
+class RunHistoryResponse(BaseModel):
+    runs: list[RunHistoryItem]
+    total_count: int
+
+
 class RunStatusResponse(BaseModel):
     run_id: str
     status: RunState

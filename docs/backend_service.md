@@ -9,6 +9,7 @@ The backend stores each analysis run under a local run directory, saves uploaded
 Implemented in this phase:
 
 - `POST /analysis-runs` for AIS CSV upload, optional protected-area upload, optional config upload, and job creation
+- `GET /analysis-runs` for dashboard run history
 - `GET /analysis-runs/{run_id}` for status, summary, warnings, and run metadata
 - `GET /analysis-runs/{run_id}/vessels` for a risk-ranked vessel leaderboard
 - `GET /analysis-runs/{run_id}/vessels/{vessel_id}` for vessel detail, events, and map features
@@ -77,6 +78,7 @@ curl.exe -X POST http://127.0.0.1:8000/analysis-runs `
 Then inspect:
 
 ```powershell
+curl.exe http://127.0.0.1:8000/analysis-runs
 curl.exe http://127.0.0.1:8000/analysis-runs/local-api-demo
 curl.exe http://127.0.0.1:8000/analysis-runs/local-api-demo/vessels
 curl.exe http://127.0.0.1:8000/analysis-runs/local-api-demo/vessels/FV-OCEAN-002
@@ -93,5 +95,7 @@ curl.exe -L "http://127.0.0.1:8000/analysis-runs/local-api-demo/report?format=ma
 The backend does not score vessels itself. It delegates analysis to the C++ executable and reads the generated JSON/GeoJSON. This keeps the API thin, testable, and aligned with the existing deterministic engine.
 
 Completed runs are persisted into database tables so the status, vessel leaderboard, and vessel-detail views can be reconstructed without rerunning the engine. Report downloads still serve generated report files.
+
+Run history is served from the database and sorted newest first. It exposes compact dashboard fields such as status, timestamps, vessel count, warning count, event count, highest risk score/band, and links to run details.
 
 The API still presents OceanWatchAI as a risk-triage workflow. Results are analyst review signals, not legal determinations or proof of illegal fishing.

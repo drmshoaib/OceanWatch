@@ -40,6 +40,7 @@ The persistence layer stores:
 
 When a run is present in the database, the backend serves these endpoints from persisted records:
 
+- `GET /analysis-runs`
 - `GET /analysis-runs/{run_id}`
 - `GET /analysis-runs/{run_id}/vessels`
 - `GET /analysis-runs/{run_id}/vessels/{vessel_id}`
@@ -55,7 +56,8 @@ This keeps database storage focused on workflow state and analyst views while pr
 
 ## Current Limits
 
-- The schema is created with SQLAlchemy metadata on startup; Alembic migrations are still future work.
+- The app can create the schema with SQLAlchemy metadata on startup for local development.
+- Alembic includes the initial schema migration; future schema changes should use new migration revisions.
 - SQLite is the local default. PostgreSQL/PostGIS hardening is still future work.
 - GeoJSON features are stored as JSON payloads. Spatial indexing and PostGIS queries are not implemented yet.
 - Completed runs are persisted after the C++ executable writes JSON and GeoJSON outputs.
@@ -64,3 +66,19 @@ This keeps database storage focused on workflow state and analyst views while pr
 ## Verification
 
 Backend tests include a case that deletes generated JSON and GeoJSON report files after a completed run, then verifies the API can still reopen status, vessel leaderboard, events, and map features from the database.
+
+The tests also verify run-history ordering/filtering and that the initial Alembic migration creates the backend tables.
+
+## Migration Commands
+
+Apply migrations:
+
+```powershell
+python -m alembic -c backend\alembic.ini upgrade head
+```
+
+Create a future revision:
+
+```powershell
+python -m alembic -c backend\alembic.ini revision --autogenerate -m "Describe change"
+```

@@ -12,6 +12,7 @@ from fastapi.responses import FileResponse
 from .db import AnalysisDatabase, AnalysisRepository
 from .models import (
     RunCreatedResponse,
+    RunHistoryResponse,
     RunLinks,
     RunStatusResponse,
     VesselDetailResponse,
@@ -49,6 +50,8 @@ def create_app(
         version="0.1.0",
         summary="API wrapper for the OceanWatchAI C++ AIS analysis engine.",
     )
+    app.state.repository = active_repository
+    app.state.store = active_store
 
     @app.get("/health")
     def health() -> dict[str, Any]:
@@ -56,6 +59,28 @@ def create_app(
             "status": "ok",
             "engine_available": _engine_is_available(active_runner),
         }
+
+    @app.get("/analysis-runs", response_model=RunHistoryResponse)
+    def list_analysis_runs(
+        limit: int = Query(default=50, ge=1, le=200),
+        offset: int = Query(default=0, ge=0),
+        status: str | None = Query(default=None),
+    ) -> RunHistoryResponse:
+        runs, total_count = active_repository.list_runs(
+            limit=limit,
+            offset=offset,
+            status=status,
+        )
+        return RunHistoryResponse(
+            runs=[
+                {
+                    **run,
+                    "links": _links_for_run(run["run_id"]),
+                }
+                for run in runs
+            ],
+            total_count=total_count,
+        )
 
     @app.post(
         "/analysis-runs",

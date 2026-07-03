@@ -146,6 +146,67 @@ def test_completed_run_can_be_reopened_from_database_without_report_json_files(t
     assert detail_json["geojson_features"]
 
 
+def test_run_history_lists_persisted_runs_newest_first_and_filters_status(tmp_path):
+    client, _, store = make_client(tmp_path)
+
+    completed = post_sample_run(client, "history-completed")
+    assert completed.status_code == 202
+    completed_metadata = store.load_metadata("history-completed")
+    completed_metadata["created_at"] = "2026-07-04T07:00:00Z"
+    completed_metadata["updated_at"] = "2026-07-04T07:00:00Z"
+    client.app.state.repository.upsert_run_metadata(completed_metadata)
+
+    queued_metadata = store.create_run(
+        "history-queued",
+        inputs={
+            "ais_file": {"filename": "queued.csv", "content_type": "text/csv"},
+            "protected_areas_file": None,
+            "config_file": None,
+        },
+    )
+    queued_metadata["created_at"] = "2026-07-04T08:00:00Z"
+    queued_metadata["updated_at"] = "2026-07-04T08:00:00Z"
+    client.app.state.repository.upsert_run_metadata(queued_metadata)
+
+    failed_metadata = store.create_run(
+        "history-failed",
+        inputs={
+            "ais_file": {"filename": "failed.csv", "content_type": "text/csv"},
+            "protected_areas_file": None,
+            "config_file": None,
+        },
+    )
+    failed_metadata.update(
+        {
+            "status": "failed",
+            "created_at": "2026-07-04T09:00:00Z",
+            "updated_at": "2026-07-04T09:30:00Z",
+            "error": "fixture failure",
+        }
+    )
+    client.app.state.repository.upsert_run_metadata(failed_metadata)
+
+    response = client.get("/analysis-runs")
+    assert response.status_code == 200
+    response_json = response.json()
+    assert response_json["total_count"] == 3
+    assert [run["run_id"] for run in response_json["runs"]] == [
+        "history-failed",
+        "history-queued",
+        "history-completed",
+    ]
+    assert response_json["runs"][0]["status"] == "failed"
+    assert response_json["runs"][0]["error"] == "fixture failure"
+    assert response_json["runs"][0]["links"]["status"] == "/analysis-runs/history-failed"
+
+    completed_response = client.get("/analysis-runs?status=completed")
+    assert completed_response.status_code == 200
+    completed_json = completed_response.json()
+    assert completed_json["total_count"] == 1
+    assert completed_json["runs"][0]["run_id"] == "history-completed"
+    assert completed_json["runs"][0]["vessel_count"] == 2
+
+
 def test_analysis_run_rejects_invalid_file_extension(tmp_path):
     client, _, _ = make_client(tmp_path)
 
