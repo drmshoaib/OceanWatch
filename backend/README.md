@@ -56,3 +56,13 @@ Accepted upload fields for `POST /analysis-runs`:
 - Runs jobs through FastAPI background tasks, not a durable queue.
 - Does not provide authentication yet.
 - Does not change C++ engine behaviour or output schemas.
+
+## Offline Tests
+
+Once dependencies have been installed and the C++ test tree exists, run the offline smoke suite from the repository root:
+
+```powershell
+.\scripts\run_offline_tests.ps1
+```
+
+This avoids network access and uses the existing `.venv` plus existing CMake build output.

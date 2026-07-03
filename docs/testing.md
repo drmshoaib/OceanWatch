@@ -91,6 +91,33 @@ The backend tests cover:
 - invalid upload extension handling
 - engine command construction and missing executable errors
 
+## Offline Test Runner
+
+After the C++ build tree and Python virtual environment have been created once, tests can be run offline without dependency installation, CMake configure, or C++ rebuilds:
+
+```powershell
+.\scripts\run_offline_tests.ps1
+```
+
+By default, the script runs:
+
+- `python -m pytest backend\tests -q`
+- targeted CTest coverage for `cli_config_loading` and `phase3_end_to_end`
+
+To run the full CTest suite from the existing build tree:
+
+```powershell
+.\scripts\run_offline_tests.ps1 -AllCppTests
+```
+
+Useful switches:
+
+- `-SkipBackend`
+- `-SkipCpp`
+- `-BuildDir out/build/vs2026-debug`
+- `-BuildConfig Debug`
+- `-Python .venv/Scripts/python.exe`
+
 ## Portable Local Test Command
 
 Developers using the Ninja preset can still run:
