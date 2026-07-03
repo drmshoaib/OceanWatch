@@ -9,6 +9,7 @@ from typing import Any, Literal
 from fastapi import BackgroundTasks, FastAPI, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse
 
+from .db import AnalysisDatabase, AnalysisRepository
 from .models import (
     RunCreatedResponse,
     RunLinks,
@@ -30,6 +31,7 @@ def create_app(
     settings: BackendSettings | None = None,
     store: RunStore | None = None,
     runner: EngineRunner | None = None,
+    repository: AnalysisRepository | None = None,
 ) -> FastAPI:
     active_settings = settings or BackendSettings.from_env()
     active_store = store or RunStore(active_settings.data_dir)
@@ -37,6 +39,10 @@ def create_app(
         repo_root=active_settings.repo_root,
         engine_executable=active_settings.engine_executable,
     )
+    active_repository = repository or AnalysisRepository(
+        AnalysisDatabase(active_settings.database_url)
+    )
+    active_repository.initialize()
 
     app = FastAPI(
         title="OceanWatchAI Backend",
@@ -85,8 +91,14 @@ def create_app(
             "config_file": _upload_input_metadata(config_file),
         }
 
+        if active_repository.run_exists(analysis_run_id):
+            raise HTTPException(
+                status_code=409,
+                detail=f"Analysis run '{analysis_run_id}' already exists",
+            )
+
         try:
-            active_store.create_run(analysis_run_id, inputs)
+            metadata = active_store.create_run(analysis_run_id, inputs)
         except RunAlreadyExistsError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
 
@@ -100,10 +112,22 @@ def create_app(
         if config_file is not None and config_path is not None:
             await _save_upload(config_file, config_path, {".json"})
 
+        active_repository.upsert_run_metadata(metadata)
+        active_repository.record_uploaded_files(
+            analysis_run_id,
+            inputs,
+            {
+                "ais_file": ais_path,
+                "protected_areas_file": protected_path,
+                "config_file": config_path,
+            },
+        )
+
         background_tasks.add_task(
             _execute_analysis,
             active_store,
             active_runner,
+            active_repository,
             analysis_run_id,
             ais_path,
             protected_path,
@@ -118,6 +142,9 @@ def create_app(
 
     @app.get("/analysis-runs/{run_id}", response_model=RunStatusResponse)
     def get_analysis_run(run_id: str) -> RunStatusResponse:
+        persisted_status = active_repository.load_run_status(run_id)
+        if persisted_status is not None:
+            return RunStatusResponse(**persisted_status)
         metadata = _load_metadata_or_404(active_store, run_id)
         report = active_store.load_json_report(run_id)
         return _status_response(metadata, report)
@@ -128,24 +155,24 @@ def create_app(
         risk_band: str | None = Query(default=None),
         min_score: float | None = Query(default=None, ge=0.0, le=100.0),
     ) -> VesselListResponse:
+        persisted_state = active_repository.load_run_state(run_id)
+        if persisted_state is not None:
+            if persisted_state != "completed":
+                raise HTTPException(
+                    status_code=409,
+                    detail=f"Analysis run '{run_id}' is not completed",
+                )
+            vessels = active_repository.load_vessels(run_id) or []
+            vessels = _filter_and_sort_vessels(vessels, risk_band, min_score)
+            return VesselListResponse(
+                run_id=run_id,
+                vessel_count=len(vessels),
+                vessels=vessels,
+            )
+
         report = _load_completed_report_or_error(active_store, run_id)
         vessels = list(report.get("vessels", []))
-
-        if risk_band is not None:
-            vessels = [
-                vessel
-                for vessel in vessels
-                if str(vessel.get("risk_band", "")).lower() == risk_band.lower()
-            ]
-
-        if min_score is not None:
-            vessels = [
-                vessel
-                for vessel in vessels
-                if float(vessel.get("risk_score", 0.0)) >= min_score
-            ]
-
-        vessels.sort(key=lambda vessel: float(vessel.get("risk_score", 0.0)), reverse=True)
+        vessels = _filter_and_sort_vessels(vessels, risk_band, min_score)
         return VesselListResponse(
             run_id=run_id,
             vessel_count=len(vessels),
@@ -157,6 +184,23 @@ def create_app(
         response_model=VesselDetailResponse,
     )
     def get_vessel_detail(run_id: str, vessel_id: str) -> VesselDetailResponse:
+        persisted_state = active_repository.load_run_state(run_id)
+        if persisted_state is not None:
+            if persisted_state != "completed":
+                raise HTTPException(
+                    status_code=409,
+                    detail=f"Analysis run '{run_id}' is not completed",
+                )
+            detail = active_repository.load_vessel_detail(run_id, vessel_id)
+            if detail is None:
+                raise HTTPException(status_code=404, detail=f"Vessel '{vessel_id}' was not found")
+            return VesselDetailResponse(
+                run_id=run_id,
+                vessel=detail["vessel"],
+                events=detail["events"],
+                geojson_features=detail["geojson_features"],
+            )
+
         report = _load_completed_report_or_error(active_store, run_id)
         vessel = next(
             (item for item in report.get("vessels", []) if item.get("vessel_id") == vessel_id),
@@ -269,13 +313,15 @@ def _upload_input_metadata(upload: UploadFile | None) -> dict[str, Any] | None:
 def _execute_analysis(
     store: RunStore,
     runner: EngineRunner,
+    repository: AnalysisRepository,
     run_id: str,
     ais_path: Path,
     protected_path: Path | None,
     config_path: Path | None,
 ) -> None:
     output_paths = store.output_paths(run_id)
-    store.update_run(run_id, status="running", error=None)
+    metadata = store.update_run(run_id, status="running", error=None)
+    repository.upsert_run_metadata(metadata)
 
     try:
         result = runner.run(
@@ -291,7 +337,8 @@ def _execute_analysis(
             )
         )
     except Exception as exc:  # pragma: no cover - defensive failure path
-        store.update_run(run_id, status="failed", error=str(exc))
+        metadata = store.update_run(run_id, status="failed", error=str(exc))
+        repository.upsert_run_metadata(metadata)
         return
 
     engine = {
@@ -302,14 +349,21 @@ def _execute_analysis(
     }
 
     if result.return_code == 0:
-        store.update_run(run_id, status="completed", engine=engine, error=None)
+        metadata = store.update_run(run_id, status="completed", engine=engine, error=None)
+        repository.persist_completed_outputs(
+            metadata,
+            output_paths,
+            store.load_json_report(run_id),
+            store.load_geojson(run_id),
+        )
     else:
-        store.update_run(
+        metadata = store.update_run(
             run_id,
             status="failed",
             engine=engine,
             error=f"OceanWatchAI exited with code {result.return_code}",
         )
+        repository.upsert_run_metadata(metadata)
 
 
 def _links_for_run(run_id: str) -> RunLinks:
@@ -342,6 +396,30 @@ def _load_completed_report_or_error(store: RunStore, run_id: str) -> dict[str, A
             detail=f"Analysis run '{run_id}' has no JSON report",
         )
     return report
+
+
+def _filter_and_sort_vessels(
+    vessels: list[dict[str, Any]],
+    risk_band: str | None,
+    min_score: float | None,
+) -> list[dict[str, Any]]:
+    filtered = vessels
+    if risk_band is not None:
+        filtered = [
+            vessel
+            for vessel in filtered
+            if str(vessel.get("risk_band", "")).lower() == risk_band.lower()
+        ]
+
+    if min_score is not None:
+        filtered = [
+            vessel
+            for vessel in filtered
+            if float(vessel.get("risk_score", 0.0)) >= min_score
+        ]
+
+    filtered.sort(key=lambda vessel: float(vessel.get("risk_score", 0.0)), reverse=True)
+    return filtered
 
 
 def _status_response(metadata: dict[str, Any], report: dict[str, Any] | None) -> RunStatusResponse:

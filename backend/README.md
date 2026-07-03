@@ -2,7 +2,7 @@
 
 FastAPI wrapper for the existing C++ OceanWatchAI engine.
 
-This backend is the first API-service phase. It keeps analysis execution file-backed and calls the compiled `OceanWatchAI` executable; PostgreSQL/PostGIS persistence is intentionally deferred to the next phase.
+This backend calls the compiled `OceanWatchAI` executable, stores generated report files locally, and persists structured run data through SQLAlchemy. SQLite is the local default; PostgreSQL/PostGIS production hardening is intentionally deferred to a later phase.
 
 ## Setup
 
@@ -32,6 +32,7 @@ The backend looks for the engine in common local build locations. You can overri
 ```powershell
 $env:OCEANWATCHAI_ENGINE_EXE = "C:\path\to\OceanWatchAI.exe"
 $env:OCEANWATCHAI_BACKEND_DATA_DIR = "C:\path\to\backend_data"
+$env:OCEANWATCHAI_DATABASE_URL = "sqlite:///C:/path/to/backend_data/oceanwatch.sqlite"
 ```
 
 ## Endpoints
@@ -52,10 +53,11 @@ Accepted upload fields for `POST /analysis-runs`:
 
 ## Current Limits
 
-- Uses local filesystem run folders, not a database.
+- Uses local filesystem report files for downloads, alongside SQLAlchemy database records for run status, vessels, events, warnings, and map features.
 - Runs jobs through FastAPI background tasks, not a durable queue.
 - Does not provide authentication yet.
 - Does not change C++ engine behaviour or output schemas.
+- Does not run PostGIS spatial queries yet.
 
 ## Offline Tests
 

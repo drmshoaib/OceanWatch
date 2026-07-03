@@ -51,6 +51,7 @@ def make_client(tmp_path, runner=None):
         data_dir=tmp_path / "runs",
         engine_executable=None,
         default_config_path=REPO_ROOT / "configs" / "default_config.json",
+        database_url=f"sqlite:///{(tmp_path / 'test.sqlite').as_posix()}",
     )
     active_runner = runner or FakeRunner(REPO_ROOT)
     store = RunStore(settings.data_dir)
@@ -113,6 +114,36 @@ def test_analysis_run_upload_status_vessels_detail_and_report(tmp_path):
     report = client.get("/analysis-runs/api-test-run/report?format=csv")
     assert report.status_code == 200
     assert "vessel_id" in report.text
+
+
+def test_completed_run_can_be_reopened_from_database_without_report_json_files(tmp_path):
+    client, _, store = make_client(tmp_path)
+
+    response = post_sample_run(client, "persisted-run")
+    assert response.status_code == 202
+
+    output_paths = store.output_paths("persisted-run")
+    output_paths["json"].unlink()
+    output_paths["geojson"].unlink()
+
+    status = client.get("/analysis-runs/persisted-run")
+    assert status.status_code == 200
+    status_json = status.json()
+    assert status_json["status"] == "completed"
+    assert status_json["summary"]["vessel_count"] == 2
+    assert status_json["run_metadata"]["run_id"] == "api-test-run"
+
+    vessels = client.get("/analysis-runs/persisted-run/vessels")
+    assert vessels.status_code == 200
+    vessels_json = vessels.json()
+    assert vessels_json["vessel_count"] == 2
+    assert vessels_json["vessels"][0]["vessel_id"] == "FV-OCEAN-002"
+
+    detail = client.get("/analysis-runs/persisted-run/vessels/FV-OCEAN-002")
+    assert detail.status_code == 200
+    detail_json = detail.json()
+    assert detail_json["events"][0]["event_type"] == "LOW_SPEED_CLUSTER"
+    assert detail_json["geojson_features"]
 
 
 def test_analysis_run_rejects_invalid_file_extension(tmp_path):

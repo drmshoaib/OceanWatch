@@ -42,6 +42,8 @@ backend/.venv/
 backend_data/
 backend/backend_data/
 .env
+*.sqlite
+*.sqlite3
 
 # OS/editor noise
 .DS_Store

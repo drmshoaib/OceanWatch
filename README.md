@@ -51,7 +51,13 @@ Phase 3 event evidence is complete for the CLI engine. Markdown, JSON, and GeoJS
 
 ## Backend Service Status
 
-A FastAPI backend foundation is available under `backend/`. It accepts AIS CSV uploads, optional protected-area and config uploads, calls the existing C++ executable, stores run folders locally, and exposes run status, vessel leaderboard, vessel detail, and report-download endpoints. This is the API wrapper phase, not the database/persistence phase; PostgreSQL/PostGIS, durable job queues, and authentication remain future work.
+A FastAPI backend foundation is available under `backend/`. It accepts AIS CSV uploads, optional protected-area and config uploads, calls the existing C++ executable, stores run folders locally, persists structured run data through SQLAlchemy, and exposes run status, vessel leaderboard, vessel detail, and report-download endpoints. PostgreSQL/PostGIS, durable job queues, and authentication remain future work.
+
+## Persistence Status
+
+The backend now includes a SQLAlchemy persistence foundation. SQLite is the default local database, with `OCEANWATCHAI_DATABASE_URL` available for PostgreSQL-compatible deployments later. Completed analysis runs persist run metadata, uploaded-file records, generated-report records, vessel payloads, event payloads, warnings, and GeoJSON map features so status, leaderboard, and vessel-detail endpoints can reopen completed runs from the database.
+
+PostgreSQL/PostGIS migrations, spatial database operations, authentication, and durable job processing remain future MVP work.
 
 ## Visual Overview
 
@@ -285,6 +291,7 @@ C++ is a good fit for this prototype because maritime trajectory analysis can be
 - [Phase 2 polygon protected areas](docs/phase_2_polygon_protected_areas.md)
 - [Phase 3 event evidence](docs/phase_3_event_evidence.md)
 - [Backend service](docs/backend_service.md)
+- [Backend persistence](docs/backend_persistence.md)
 - [Configuration](docs/configuration.md)
 - [CLI reference](docs/cli_reference.md)
 - [Warnings and errors](docs/warnings_and_errors.md)
@@ -432,8 +439,9 @@ backend/         FastAPI backend wrapper around the C++ engine
 - CSV output remains aggregate-only and does not include event-level rows.
 - OceanWatchAI does not provide legal or regulatory interpretation of protected-area activity.
 - Live AIS streaming is not implemented.
-- The backend currently uses local file-backed run storage, not PostgreSQL/PostGIS.
+- The backend currently uses local filesystem report files plus SQLAlchemy persistence; PostgreSQL/PostGIS hardening is not implemented yet.
 - The backend currently uses FastAPI background tasks, not a durable production queue.
+- The backend persistence layer stores GeoJSON map features but does not perform PostGIS spatial queries yet.
 - The route anomaly component is a lightweight statistical/proxy signal, not a trained behavioural model.
 - The CLI currently uses the default route-anomaly proxy; z-score/MAD anomaly scoring is available as a library module.
 - The system does not use satellite imagery, radar, weather, ownership records, licensing records, or catch documentation.

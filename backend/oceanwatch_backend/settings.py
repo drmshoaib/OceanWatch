@@ -14,6 +14,7 @@ class BackendSettings:
     data_dir: Path = REPO_ROOT / "backend_data"
     engine_executable: Path | None = None
     default_config_path: Path = REPO_ROOT / "configs" / "default_config.json"
+    database_url: str = f"sqlite:///{(REPO_ROOT / 'backend_data' / 'oceanwatch.sqlite').as_posix()}"
 
     @classmethod
     def from_env(cls) -> "BackendSettings":
@@ -35,9 +36,15 @@ class BackendSettings:
             else repo_root / "configs" / "default_config.json"
         )
 
+        database_url = os.environ.get(
+            "OCEANWATCHAI_DATABASE_URL",
+            f"sqlite:///{(data_dir / 'oceanwatch.sqlite').as_posix()}",
+        )
+
         return cls(
             repo_root=repo_root,
             data_dir=data_dir,
             engine_executable=engine_executable,
             default_config_path=default_config_path,
+            database_url=database_url,
         )

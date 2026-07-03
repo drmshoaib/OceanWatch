@@ -26,6 +26,7 @@ def test_real_engine_api_smoke(tmp_path):
         data_dir=tmp_path / "runs",
         engine_executable=None,
         default_config_path=REPO_ROOT / "configs" / "default_config.json",
+        database_url=f"sqlite:///{(tmp_path / 'real_engine.sqlite').as_posix()}",
     )
     client = TestClient(
         create_app(

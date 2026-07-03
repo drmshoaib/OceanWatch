@@ -2,7 +2,7 @@
 
 OceanWatchAI now includes a FastAPI backend foundation that wraps the existing C++ analysis engine. This phase turns the command-line workflow into API endpoints while preserving the engine as the source of analysis truth.
 
-The backend is intentionally file-backed for this phase. It stores each analysis run under a local run directory, saves uploaded inputs, calls the compiled C++ executable, and serves the generated CSV, Markdown, JSON, and GeoJSON outputs. PostgreSQL/PostGIS persistence is deferred to the next roadmap phase.
+The backend stores each analysis run under a local run directory, saves uploaded inputs, calls the compiled C++ executable, serves the generated CSV, Markdown, JSON, and GeoJSON outputs, and persists structured run data through SQLAlchemy. PostgreSQL/PostGIS production hardening is deferred to the next roadmap phase.
 
 ## Scope
 
@@ -14,10 +14,11 @@ Implemented in this phase:
 - `GET /analysis-runs/{run_id}/vessels/{vessel_id}` for vessel detail, events, and map features
 - `GET /analysis-runs/{run_id}/report?format=...` for generated report download
 - `GET /health` for a lightweight service check
+- SQLAlchemy persistence for completed run metadata, uploaded-file records, generated-report records, vessel records, event records, warning records, and GeoJSON map features
 
 Not implemented yet:
 
-- PostgreSQL/PostGIS persistence
+- PostgreSQL/PostGIS migrations and spatial queries
 - durable background queue
 - authentication
 - production deployment
@@ -58,6 +59,12 @@ To override local run storage:
 $env:OCEANWATCHAI_BACKEND_DATA_DIR = "C:\path\to\backend_data"
 ```
 
+To override the database URL:
+
+```powershell
+$env:OCEANWATCHAI_DATABASE_URL = "sqlite:///C:/path/to/backend_data/oceanwatch.sqlite"
+```
+
 ## Example Upload
 
 ```powershell
@@ -84,5 +91,7 @@ curl.exe -L "http://127.0.0.1:8000/analysis-runs/local-api-demo/report?format=ma
 ## Trust Boundary
 
 The backend does not score vessels itself. It delegates analysis to the C++ executable and reads the generated JSON/GeoJSON. This keeps the API thin, testable, and aligned with the existing deterministic engine.
+
+Completed runs are persisted into database tables so the status, vessel leaderboard, and vessel-detail views can be reconstructed without rerunning the engine. Report downloads still serve generated report files.
 
 The API still presents OceanWatchAI as a risk-triage workflow. Results are analyst review signals, not legal determinations or proof of illegal fishing.
