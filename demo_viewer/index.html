@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>OceanWatchAI Demo Viewer</title>
+    <title>OceanWatchAI — Local Analyst Demo</title>
     <link
       rel="stylesheet"
       href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
@@ -16,8 +16,8 @@
     <header class="app-header">
       <div>
         <p class="eyebrow">Local static report viewer</p>
-        <h1>OceanWatchAI</h1>
-        <p class="subtitle">Phase 1 MVP Engine Demo</p>
+        <h1>OceanWatchAI — Local Analyst Demo</h1>
+        <p class="subtitle">Phase 3 event-level evidence from existing engine outputs.</p>
       </div>
       <nav class="file-links" aria-label="Generated report files">
         <a href="../reports/risk_report.csv">reports/risk_report.csv</a>
@@ -33,7 +33,7 @@
       <section class="section metadata-section">
         <div class="section-heading">
           <h2>Run Metadata</h2>
-          <p>Provenance from the Phase 1 JSON report.</p>
+          <p>Provenance from the JSON report.</p>
         </div>
         <dl id="metadata-grid" class="metadata-grid"></dl>
       </section>
@@ -46,6 +46,10 @@
         <article class="summary-card">
           <span>Warnings</span>
           <strong id="summary-warning-count">-</strong>
+        </article>
+        <article class="summary-card">
+          <span>Events</span>
+          <strong id="summary-event-count">-</strong>
         </article>
         <article class="summary-card">
           <span>Highest Risk</span>
@@ -87,9 +91,33 @@
                 <th>max_gap_hours</th>
                 <th>low_speed_fraction</th>
                 <th>turning_fraction</th>
+                <th>event_count</th>
+                <th>event_ids</th>
               </tr>
             </thead>
             <tbody id="vessel-table-body"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="section-heading">
+          <h2>Event Evidence</h2>
+          <p>Deterministic event-level evidence from the Phase 3 JSON report.</p>
+        </div>
+        <div class="table-wrap">
+          <table class="event-table">
+            <thead>
+              <tr>
+                <th>Severity</th>
+                <th>Event Type</th>
+                <th>Vessel</th>
+                <th>Time Window</th>
+                <th>Area</th>
+                <th>Message</th>
+              </tr>
+            </thead>
+            <tbody id="events-table-body"></tbody>
           </table>
         </div>
       </section>
@@ -118,9 +146,9 @@
 
     <template id="missing-reports-template">
       <div class="missing-reports">
-        <h2>No reports found. Generate Phase 1 outputs first.</h2>
+        <h2>No reports found. Generate Phase 3 outputs first.</h2>
         <p>Run this from the repository root, then refresh this page:</p>
-        <pre><code>.\out\build\vs2026-debug\Debug\OceanWatchAI.exe --ais data/sample/sample_ais.csv --protected-areas data/sample/protected_areas.csv --config configs/default_config.json --run-id local-demo-001 --csv-output reports/risk_report.csv --markdown-output reports/risk_report.md --json-output reports/risk_report.json --geojson-output reports/tracks.geojson</code></pre>
+        <pre><code>.\out\build\vs2026-debug\Debug\OceanWatchAI.exe --ais data/sample/sample_ais.csv --protected-areas data/sample/protected_areas.geojson --config configs/default_config.json --run-id local-demo-phase3 --csv-output reports/risk_report.csv --markdown-output reports/risk_report.md --json-output reports/risk_report.json --geojson-output reports/tracks.geojson</code></pre>
       </div>
     </template>
 

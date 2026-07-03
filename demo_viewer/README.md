@@ -1,18 +1,20 @@
 # OceanWatchAI Demo Viewer
 
-This is a lightweight localhost viewer for Phase 1 OceanWatchAI outputs. It is a static HTML/CSS/JavaScript utility for local demos, not the production frontend.
+This is a lightweight localhost viewer for OceanWatchAI Phase 3 outputs. It is a static HTML/CSS/JavaScript utility for local demos, not the production frontend.
 
 The viewer reads:
 
 - `../reports/risk_report.json`
 - `../reports/tracks.geojson`
 
+It displays run metadata, summary cards, risk-ranked vessels, event-level evidence, structured warnings, report links, and a Leaflet map of vessel tracks.
+
 ## Generate Reports
 
-From the repository root, generate the Phase 1 output files:
+From the repository root, generate Phase 3 output files:
 
 ```powershell
-.\out\build\vs2026-debug\Debug\OceanWatchAI.exe --ais data/sample/sample_ais.csv --protected-areas data/sample/protected_areas.csv --config configs/default_config.json --run-id local-demo-001 --csv-output reports/risk_report.csv --markdown-output reports/risk_report.md --json-output reports/risk_report.json --geojson-output reports/tracks.geojson
+.\out\build\vs2026-debug\Debug\OceanWatchAI.exe --ais data/sample/sample_ais.csv --protected-areas data/sample/protected_areas.geojson --config configs/default_config.json --run-id local-demo-phase3 --csv-output reports/risk_report.csv --markdown-output reports/risk_report.md --json-output reports/risk_report.json --geojson-output reports/tracks.geojson
 ```
 
 ## Serve Locally
@@ -33,4 +35,5 @@ http://localhost:8080/demo_viewer/
 
 - There is no build step, npm install, React app, Vite project, or backend framework.
 - The map uses Leaflet from a CDN. If internet access is unavailable, the metadata, summary, vessel table, warnings table, and file links still work.
+- Event evidence is read from the JSON report root `events` array. Older reports without `events` load with an empty event table.
 - If reports are missing, the page shows the command needed to generate them.

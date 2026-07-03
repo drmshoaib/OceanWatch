@@ -154,7 +154,7 @@ main {
 .summary-grid {
   display: grid;
   gap: 14px;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
 }
 
 .summary-card {
@@ -255,6 +255,53 @@ tbody tr:hover {
 
 .band-critical {
   background: var(--risk-critical);
+}
+
+.severity {
+  border-radius: 999px;
+  color: #ffffff;
+  display: inline-block;
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 4px 8px;
+}
+
+.severity-low {
+  background: var(--risk-low);
+}
+
+.severity-medium {
+  background: var(--risk-medium);
+}
+
+.severity-high {
+  background: var(--risk-high);
+}
+
+.severity-critical {
+  background: var(--risk-critical);
+}
+
+.severity-- {
+  background: var(--muted);
+}
+
+.event-table {
+  min-width: 1080px;
+}
+
+.time-window {
+  min-width: 220px;
+}
+
+.event-area,
+.event-message,
+.event-ids {
+  overflow-wrap: anywhere;
+}
+
+.event-message {
+  min-width: 280px;
 }
 
 .status-panel {

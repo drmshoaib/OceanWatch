@@ -14,7 +14,7 @@ async function loadViewer() {
       const geojson = await fetchJson(TRACKS_GEOJSON_PATH);
       renderMap(geojson);
     } catch (error) {
-      showMapMessage("GeoJSON tracks were not found. Generate Phase 1 outputs first to enable the map.");
+      showMapMessage("GeoJSON tracks were not found. Generate Phase 3 outputs first to enable the map.");
     }
   } catch (error) {
     showMissingReports();
@@ -35,14 +35,16 @@ function renderReport(report) {
   const summary = report.summary || {};
   const vessels = Array.isArray(report.vessels) ? report.vessels : [];
   const warnings = Array.isArray(report.warnings) ? report.warnings : [];
+  const events = Array.isArray(report.events) ? report.events : [];
 
-  renderMetadata(metadata);
-  renderSummary(summary, vessels, warnings);
+  renderMetadata(metadata, summary, events);
+  renderSummary(summary, vessels, warnings, events);
   renderVessels(vessels);
+  renderEvents(events);
   renderWarnings(warnings);
 }
 
-function renderMetadata(metadata) {
+function renderMetadata(metadata, summary = {}, events = []) {
   const fields = [
     ["run_id", metadata.run_id],
     ["generated_at", metadata.generated_at],
@@ -51,6 +53,7 @@ function renderMetadata(metadata) {
     ["config file", metadata.config_file],
     ["vessel count", metadata.vessel_count],
     ["warning count", metadata.warning_count],
+    ["event count", summary.event_count ?? events.length],
   ];
 
   const grid = document.getElementById("metadata-grid");
@@ -67,9 +70,10 @@ function renderMetadata(metadata) {
   });
 }
 
-function renderSummary(summary, vessels, warnings) {
+function renderSummary(summary, vessels, warnings, events) {
   setText("summary-vessel-count", summary.vessel_count ?? vessels.length);
   setText("summary-warning-count", summary.warning_count ?? warnings.length);
+  setText("summary-event-count", summary.event_count ?? events.length);
   setText("summary-highest-risk-score", formatNumber(summary.highest_risk_score, 1));
   setText("summary-highest-risk-band", summary.highest_risk_band);
   setText("summary-high-critical-count", summary.high_or_critical_vessel_count);
@@ -81,7 +85,7 @@ function renderVessels(vessels) {
   body.innerHTML = "";
 
   if (sorted.length === 0) {
-    body.appendChild(emptyRow(8, "No vessels found in the report."));
+    body.appendChild(emptyRow(10, "No vessels found in the report."));
     return;
   }
 
@@ -96,6 +100,31 @@ function renderVessels(vessels) {
       cell(formatNumber(vessel.max_gap_hours, 3)),
       cell(formatNumber(vessel.low_speed_fraction, 3)),
       cell(formatNumber(vessel.turning_fraction, 3)),
+      cell(formatEventCount(vessel)),
+      cell(formatEventIds(vessel), "event-ids"),
+    );
+    body.appendChild(row);
+  });
+}
+
+function renderEvents(events) {
+  const body = document.getElementById("events-table-body");
+  body.innerHTML = "";
+
+  if (events.length === 0) {
+    body.appendChild(emptyRow(6, "No event-level evidence was detected in this report."));
+    return;
+  }
+
+  events.forEach((event) => {
+    const row = document.createElement("tr");
+    row.append(
+      cellWithSeverity(event.severity),
+      cell(event.event_type),
+      cell(event.vessel_id),
+      cell(formatTimeWindow(event), "time-window"),
+      cell(formatEventArea(event), "event-area"),
+      cell(event.message, "event-message"),
     );
     body.appendChild(row);
   });
@@ -178,11 +207,12 @@ function showMissingReports() {
 }
 
 function clearReportPlaceholders() {
-  renderMetadata({});
-  renderSummary({}, [], []);
+  renderMetadata({}, {}, []);
+  renderSummary({}, [], [], []);
   renderVessels([]);
+  renderEvents([]);
   renderWarnings([]);
-  showMapMessage("No reports found. Generate Phase 1 outputs first.");
+  showMapMessage("No reports found. Generate Phase 3 outputs first.");
 }
 
 function showMapMessage(message) {
@@ -197,8 +227,11 @@ function setText(id, value) {
   document.getElementById(id).textContent = formatValue(value);
 }
 
-function cell(value) {
+function cell(value, className = "") {
   const td = document.createElement("td");
+  if (className) {
+    td.className = className;
+  }
   td.textContent = formatValue(value);
   return td;
 }
@@ -213,6 +246,16 @@ function cellWithBand(value) {
   return td;
 }
 
+function cellWithSeverity(value) {
+  const td = document.createElement("td");
+  const span = document.createElement("span");
+  const severity = String(value || "-");
+  span.className = `severity severity-${severity.toLowerCase()}`;
+  span.textContent = severity;
+  td.appendChild(span);
+  return td;
+}
+
 function emptyRow(colspan, message) {
   const row = document.createElement("tr");
   const td = document.createElement("td");
@@ -220,6 +263,45 @@ function emptyRow(colspan, message) {
   td.textContent = message;
   row.appendChild(td);
   return row;
+}
+
+function formatEventCount(vessel) {
+  if (vessel.event_count !== null && vessel.event_count !== undefined) {
+    return vessel.event_count;
+  }
+  if (Array.isArray(vessel.event_ids)) {
+    return vessel.event_ids.length;
+  }
+  return "";
+}
+
+function formatEventIds(vessel) {
+  if (!Array.isArray(vessel.event_ids) || vessel.event_ids.length === 0) {
+    return "";
+  }
+  return vessel.event_ids.join(", ");
+}
+
+function formatTimeWindow(event) {
+  const startTime = event.start_time;
+  const endTime = event.end_time;
+  if (!startTime && !endTime) {
+    return "";
+  }
+  if (!startTime || !endTime || startTime === endTime) {
+    return startTime || endTime;
+  }
+  return `${startTime} to ${endTime}`;
+}
+
+function formatEventArea(event) {
+  if (!event.area_name) {
+    return "—";
+  }
+  if (event.area_geometry_type) {
+    return `${event.area_name} (${event.area_geometry_type})`;
+  }
+  return event.area_name;
 }
 
 function formatValue(value) {
