@@ -30,8 +30,18 @@ lib/
 Testing/
 coverage/
 reports/
+.pytest_cache/
+__pycache__/
+*.pyc
 *.gcda
 *.gcno
+
+# Python/backend local state
+.venv/
+backend/.venv/
+backend_data/
+backend/backend_data/
+.env
 
 # OS/editor noise
 .DS_Store

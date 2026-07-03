@@ -2,6 +2,8 @@
 
 OceanWatchAI uses Catch2 unit tests and CTest integration through CMake. The suite covers the core engine modules, CLI behaviour, output writers, protected-area workflows, event evidence, and end-to-end smoke tests over the checked-in sample data.
 
+The FastAPI backend has a separate Python test suite under `backend/tests`. These tests use a fake engine runner so API behaviour can be checked without rebuilding or executing the C++ binary.
+
 ## Test Layers
 
 ### Unit Tests
@@ -69,6 +71,25 @@ cmake -S . -B out/build/vs2026-debug -G "Visual Studio 18 2026" -A x64 -DOCEANWA
 cmake --build out/build/vs2026-debug --config Debug --parallel
 ctest --test-dir out/build/vs2026-debug --build-config Debug --output-on-failure
 ```
+
+## Backend Tests
+
+Install the backend dependencies and run pytest from the repository root:
+
+```powershell
+python -m pip install -r backend\requirements.txt
+python -m pytest backend\tests
+```
+
+The backend tests cover:
+
+- upload and run creation through `POST /analysis-runs`
+- run status responses with summary, warnings, and metadata
+- risk-ranked vessel leaderboard responses
+- vessel detail responses with events and GeoJSON features
+- report download
+- invalid upload extension handling
+- engine command construction and missing executable errors
 
 ## Portable Local Test Command
 

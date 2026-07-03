@@ -30,11 +30,12 @@ This project is intentionally scoped to AIS trajectory data. It does not process
 - Run metadata, run IDs, config hashes, and provenance fields
 - CSV, GitHub-friendly Markdown, structured JSON, and GeoJSON track/event output
 - Stable CLI flags for backend/API orchestration
+- FastAPI backend foundation for upload, run status, vessel rankings, vessel detail, and report download
 - Catch2 unit tests covering parser, geospatial, feature, risk, anomaly, protected-area, and report logic
 
 ## MVP Engine Status
 
-Phase 1 hardening is complete. OceanWatchAI is now a hardened CLI analysis engine that can be called from scripts, jobs, or a future backend service. It is suitable as the analysis core behind a FastAPI service or dashboard workflow, but it is not yet a full web application, live AIS service, or analyst UI.
+Phase 1 hardening is complete. OceanWatchAI is now a hardened CLI analysis engine that can be called from scripts, jobs, or a backend service. It is suitable as the analysis core behind a dashboard workflow, but it is not yet a full production web application, live AIS service, or analyst UI.
 
 Current engine capabilities include AIS CSV ingestion, configurable feature extraction, configurable deterministic risk scoring, protected-area proximity, structured warnings, run metadata and provenance, and CSV, Markdown, JSON, and GeoJSON outputs.
 
@@ -47,6 +48,10 @@ Polygon analysis uses lightweight internal geometry suitable for triage and dash
 ## Phase 3 Status
 
 Phase 3 event evidence is complete for the CLI engine. Markdown, JSON, and GeoJSON reports now include deterministic event-level evidence such as AIS gaps, low-speed clusters, high-turning clusters, and protected-area activity. CSV remains aggregate-only, and events are triage evidence for analyst review rather than legal conclusions.
+
+## Backend Service Status
+
+A FastAPI backend foundation is available under `backend/`. It accepts AIS CSV uploads, optional protected-area and config uploads, calls the existing C++ executable, stores run folders locally, and exposes run status, vessel leaderboard, vessel detail, and report-download endpoints. This is the API wrapper phase, not the database/persistence phase; PostgreSQL/PostGIS, durable job queues, and authentication remain future work.
 
 ## Visual Overview
 
@@ -279,6 +284,7 @@ C++ is a good fit for this prototype because maritime trajectory analysis can be
 - [Phase 1 engine hardening](docs/phase_1_engine_hardening.md)
 - [Phase 2 polygon protected areas](docs/phase_2_polygon_protected_areas.md)
 - [Phase 3 event evidence](docs/phase_3_event_evidence.md)
+- [Backend service](docs/backend_service.md)
 - [Configuration](docs/configuration.md)
 - [CLI reference](docs/cli_reference.md)
 - [Warnings and errors](docs/warnings_and_errors.md)
@@ -412,6 +418,7 @@ tests/           Catch2 unit tests
 data/sample/     Small AIS and protected-area CSV/GeoJSON fixtures
 docs/            Architecture and methods documentation
 configs/         Runtime analysis configuration defaults
+backend/         FastAPI backend wrapper around the C++ engine
 ```
 
 ## Limitations
@@ -425,6 +432,8 @@ configs/         Runtime analysis configuration defaults
 - CSV output remains aggregate-only and does not include event-level rows.
 - OceanWatchAI does not provide legal or regulatory interpretation of protected-area activity.
 - Live AIS streaming is not implemented.
+- The backend currently uses local file-backed run storage, not PostgreSQL/PostGIS.
+- The backend currently uses FastAPI background tasks, not a durable production queue.
 - The route anomaly component is a lightweight statistical/proxy signal, not a trained behavioural model.
 - The CLI currently uses the default route-anomaly proxy; z-score/MAD anomaly scoring is available as a library module.
 - The system does not use satellite imagery, radar, weather, ownership records, licensing records, or catch documentation.
@@ -437,6 +446,7 @@ configs/         Runtime analysis configuration defaults
 - Vessel-type-aware baselines
 - More realistic route anomaly models
 - Integration with known ports, fishing grounds, EEZs, and seasonal closures
+- Backend persistence, authentication, and durable job processing
 - Report visualisations and map-based review UI
 - Benchmarking and profiling on larger track volumes
 

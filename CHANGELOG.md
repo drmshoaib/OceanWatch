@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- FastAPI backend foundation for API-driven analysis runs, file upload, status checks, vessel leaderboard/detail responses, and report download.
+- Backend service documentation and tests using a fake engine runner over checked-in sample outputs.
 - GitHub Actions CI workflow for Windows and Ubuntu CMake builds.
 - Contributor guide for local setup, testing expectations, and documentation standards.
 - MIT license.

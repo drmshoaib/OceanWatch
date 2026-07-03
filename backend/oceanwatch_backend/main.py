@@ -1,0 +1,363 @@
+from __future__ import annotations
+
+import re
+import shutil
+import uuid
+from pathlib import Path
+from typing import Any, Literal
+
+from fastapi import BackgroundTasks, FastAPI, File, Form, HTTPException, Query, UploadFile
+from fastapi.responses import FileResponse
+
+from .models import (
+    RunCreatedResponse,
+    RunLinks,
+    RunStatusResponse,
+    VesselDetailResponse,
+    VesselListResponse,
+)
+from .runner import EngineRunRequest, EngineRunner
+from .settings import BackendSettings
+from .storage import RunAlreadyExistsError, RunNotFoundError, RunStore
+
+
+RUN_ID_PATTERN = re.compile(r"^[A-Za-z0-9_.-]{1,80}$")
+TAIL_LIMIT = 8000
+
+
+def create_app(
+    *,
+    settings: BackendSettings | None = None,
+    store: RunStore | None = None,
+    runner: EngineRunner | None = None,
+) -> FastAPI:
+    active_settings = settings or BackendSettings.from_env()
+    active_store = store or RunStore(active_settings.data_dir)
+    active_runner = runner or EngineRunner(
+        repo_root=active_settings.repo_root,
+        engine_executable=active_settings.engine_executable,
+    )
+
+    app = FastAPI(
+        title="OceanWatchAI Backend",
+        version="0.1.0",
+        summary="API wrapper for the OceanWatchAI C++ AIS analysis engine.",
+    )
+
+    @app.get("/health")
+    def health() -> dict[str, Any]:
+        return {
+            "status": "ok",
+            "engine_available": _engine_is_available(active_runner),
+        }
+
+    @app.post(
+        "/analysis-runs",
+        response_model=RunCreatedResponse,
+        status_code=202,
+    )
+    async def create_analysis_run(
+        background_tasks: BackgroundTasks,
+        ais_file: UploadFile = File(...),
+        protected_areas_file: UploadFile | None = File(default=None),
+        config_file: UploadFile | None = File(default=None),
+        run_id: str | None = Form(default=None),
+    ) -> RunCreatedResponse:
+        analysis_run_id = _normalise_run_id(run_id)
+        _safe_suffix(ais_file, {".csv"})
+        ais_path = active_store.uploads_dir(analysis_run_id) / "ais.csv"
+        protected_path = _optional_upload_path(
+            active_store.uploads_dir(analysis_run_id),
+            protected_areas_file,
+            "protected_areas",
+            {".csv", ".geojson", ".json"},
+        )
+        config_path = _optional_upload_path(
+            active_store.uploads_dir(analysis_run_id),
+            config_file,
+            "config",
+            {".json"},
+        )
+
+        inputs = {
+            "ais_file": _upload_input_metadata(ais_file),
+            "protected_areas_file": _upload_input_metadata(protected_areas_file),
+            "config_file": _upload_input_metadata(config_file),
+        }
+
+        try:
+            active_store.create_run(analysis_run_id, inputs)
+        except RunAlreadyExistsError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+        await _save_upload(ais_file, ais_path, {".csv"})
+        if protected_areas_file is not None and protected_path is not None:
+            await _save_upload(
+                protected_areas_file,
+                protected_path,
+                {".csv", ".geojson", ".json"},
+            )
+        if config_file is not None and config_path is not None:
+            await _save_upload(config_file, config_path, {".json"})
+
+        background_tasks.add_task(
+            _execute_analysis,
+            active_store,
+            active_runner,
+            analysis_run_id,
+            ais_path,
+            protected_path,
+            config_path or active_settings.default_config_path,
+        )
+
+        return RunCreatedResponse(
+            run_id=analysis_run_id,
+            status="queued",
+            links=_links_for_run(analysis_run_id),
+        )
+
+    @app.get("/analysis-runs/{run_id}", response_model=RunStatusResponse)
+    def get_analysis_run(run_id: str) -> RunStatusResponse:
+        metadata = _load_metadata_or_404(active_store, run_id)
+        report = active_store.load_json_report(run_id)
+        return _status_response(metadata, report)
+
+    @app.get("/analysis-runs/{run_id}/vessels", response_model=VesselListResponse)
+    def list_vessels(
+        run_id: str,
+        risk_band: str | None = Query(default=None),
+        min_score: float | None = Query(default=None, ge=0.0, le=100.0),
+    ) -> VesselListResponse:
+        report = _load_completed_report_or_error(active_store, run_id)
+        vessels = list(report.get("vessels", []))
+
+        if risk_band is not None:
+            vessels = [
+                vessel
+                for vessel in vessels
+                if str(vessel.get("risk_band", "")).lower() == risk_band.lower()
+            ]
+
+        if min_score is not None:
+            vessels = [
+                vessel
+                for vessel in vessels
+                if float(vessel.get("risk_score", 0.0)) >= min_score
+            ]
+
+        vessels.sort(key=lambda vessel: float(vessel.get("risk_score", 0.0)), reverse=True)
+        return VesselListResponse(
+            run_id=run_id,
+            vessel_count=len(vessels),
+            vessels=vessels,
+        )
+
+    @app.get(
+        "/analysis-runs/{run_id}/vessels/{vessel_id}",
+        response_model=VesselDetailResponse,
+    )
+    def get_vessel_detail(run_id: str, vessel_id: str) -> VesselDetailResponse:
+        report = _load_completed_report_or_error(active_store, run_id)
+        vessel = next(
+            (item for item in report.get("vessels", []) if item.get("vessel_id") == vessel_id),
+            None,
+        )
+        if vessel is None:
+            raise HTTPException(status_code=404, detail=f"Vessel '{vessel_id}' was not found")
+
+        events = [
+            event for event in report.get("events", []) if event.get("vessel_id") == vessel_id
+        ]
+        geojson = active_store.load_geojson(run_id) or {}
+        geojson_features = [
+            feature
+            for feature in geojson.get("features", [])
+            if feature.get("properties", {}).get("vessel_id") == vessel_id
+        ]
+
+        return VesselDetailResponse(
+            run_id=run_id,
+            vessel=vessel,
+            events=events,
+            geojson_features=geojson_features,
+        )
+
+    @app.get("/analysis-runs/{run_id}/report")
+    def download_report(
+        run_id: str,
+        format: Literal["csv", "markdown", "json", "geojson"] = Query(default="markdown"),
+    ) -> FileResponse:
+        _load_metadata_or_404(active_store, run_id)
+        path = active_store.output_paths(run_id)[format]
+        if not path.exists():
+            raise HTTPException(
+                status_code=409,
+                detail=f"Report format '{format}' is not available for this run yet",
+            )
+
+        media_types = {
+            "csv": "text/csv",
+            "markdown": "text/markdown",
+            "json": "application/json",
+            "geojson": "application/geo+json",
+        }
+        return FileResponse(path, media_type=media_types[format], filename=path.name)
+
+    return app
+
+
+def _engine_is_available(runner: EngineRunner) -> bool:
+    try:
+        runner.resolve_executable()
+    except FileNotFoundError:
+        return False
+    return True
+
+
+def _normalise_run_id(run_id: str | None) -> str:
+    candidate = run_id.strip() if run_id else f"run-{uuid.uuid4().hex}"
+    if not RUN_ID_PATTERN.fullmatch(candidate):
+        raise HTTPException(
+            status_code=400,
+            detail="run_id may contain only letters, numbers, underscore, dot, and hyphen",
+        )
+    return candidate
+
+
+def _safe_suffix(upload: UploadFile | None, allowed_suffixes: set[str]) -> str | None:
+    if upload is None:
+        return None
+    suffix = Path(upload.filename or "").suffix.lower()
+    if suffix not in allowed_suffixes:
+        allowed = ", ".join(sorted(allowed_suffixes))
+        raise HTTPException(
+            status_code=400,
+            detail=f"File '{upload.filename}' must use one of these extensions: {allowed}",
+        )
+    return suffix
+
+
+def _optional_upload_path(
+    upload_dir: Path,
+    upload: UploadFile | None,
+    stem: str,
+    allowed_suffixes: set[str],
+) -> Path | None:
+    suffix = _safe_suffix(upload, allowed_suffixes)
+    return upload_dir / f"{stem}{suffix}" if suffix else None
+
+
+async def _save_upload(upload: UploadFile, destination: Path, allowed_suffixes: set[str]) -> None:
+    _safe_suffix(upload, allowed_suffixes)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    with destination.open("wb") as output:
+        shutil.copyfileobj(upload.file, output)
+
+    if destination.stat().st_size == 0:
+        raise HTTPException(status_code=400, detail=f"File '{upload.filename}' is empty")
+
+
+def _upload_input_metadata(upload: UploadFile | None) -> dict[str, Any] | None:
+    if upload is None:
+        return None
+    return {
+        "filename": upload.filename,
+        "content_type": upload.content_type,
+    }
+
+
+def _execute_analysis(
+    store: RunStore,
+    runner: EngineRunner,
+    run_id: str,
+    ais_path: Path,
+    protected_path: Path | None,
+    config_path: Path | None,
+) -> None:
+    output_paths = store.output_paths(run_id)
+    store.update_run(run_id, status="running", error=None)
+
+    try:
+        result = runner.run(
+            EngineRunRequest(
+                run_id=run_id,
+                ais_path=ais_path,
+                protected_areas_path=protected_path,
+                config_path=config_path,
+                csv_output=output_paths["csv"],
+                markdown_output=output_paths["markdown"],
+                json_output=output_paths["json"],
+                geojson_output=output_paths["geojson"],
+            )
+        )
+    except Exception as exc:  # pragma: no cover - defensive failure path
+        store.update_run(run_id, status="failed", error=str(exc))
+        return
+
+    engine = {
+        "command": result.command,
+        "return_code": result.return_code,
+        "stdout": result.stdout[-TAIL_LIMIT:],
+        "stderr": result.stderr[-TAIL_LIMIT:],
+    }
+
+    if result.return_code == 0:
+        store.update_run(run_id, status="completed", engine=engine, error=None)
+    else:
+        store.update_run(
+            run_id,
+            status="failed",
+            engine=engine,
+            error=f"OceanWatchAI exited with code {result.return_code}",
+        )
+
+
+def _links_for_run(run_id: str) -> RunLinks:
+    base = f"/analysis-runs/{run_id}"
+    return RunLinks(
+        status=base,
+        vessels=f"{base}/vessels",
+        report=f"{base}/report",
+    )
+
+
+def _load_metadata_or_404(store: RunStore, run_id: str) -> dict[str, Any]:
+    try:
+        return store.load_metadata(run_id)
+    except RunNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+def _load_completed_report_or_error(store: RunStore, run_id: str) -> dict[str, Any]:
+    metadata = _load_metadata_or_404(store, run_id)
+    if metadata.get("status") != "completed":
+        raise HTTPException(
+            status_code=409,
+            detail=f"Analysis run '{run_id}' is not completed",
+        )
+    report = store.load_json_report(run_id)
+    if report is None:
+        raise HTTPException(
+            status_code=409,
+            detail=f"Analysis run '{run_id}' has no JSON report",
+        )
+    return report
+
+
+def _status_response(metadata: dict[str, Any], report: dict[str, Any] | None) -> RunStatusResponse:
+    return RunStatusResponse(
+        run_id=metadata["run_id"],
+        status=metadata["status"],
+        created_at=metadata["created_at"],
+        updated_at=metadata["updated_at"],
+        inputs=metadata.get("inputs", {}),
+        outputs=metadata.get("outputs", {}),
+        engine=metadata.get("engine", {}),
+        summary=report.get("summary") if report else None,
+        warnings=report.get("warnings", []) if report else [],
+        run_metadata=report.get("run_metadata") if report else None,
+        error=metadata.get("error"),
+    )
+
+
+app = create_app()
