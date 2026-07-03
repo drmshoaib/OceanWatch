@@ -379,6 +379,8 @@ To also write GeoJSON vessel tracks for map visualisation:
 
 A static localhost demo viewer is available in `demo_viewer/`. It reads `reports/risk_report.json` and `reports/tracks.geojson`, shows run metadata, summary cards, risk-ranked vessels, structured warnings, report links, and a Leaflet map of vessel tracks. This is a local demo utility, not the production frontend.
 
+The bundled sample AIS and protected-area files are synthetic and are provided for testing and demonstration only; results should not be interpreted as real vessel behaviour or evidence of illegal activity.
+
 Generate the Phase 1 outputs:
 
 ```powershell

@@ -2,6 +2,8 @@
 
 This is a lightweight localhost viewer for OceanWatchAI Phase 3 outputs. It is a static HTML/CSS/JavaScript utility for local demos, not the production frontend.
 
+Demo data notice: The bundled sample AIS and protected-area files are synthetic and are provided for testing and demonstration only. Results should not be interpreted as real vessel behaviour or evidence of illegal activity.
+
 The viewer reads:
 
 - `../reports/risk_report.json`

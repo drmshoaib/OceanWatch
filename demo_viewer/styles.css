@@ -103,6 +103,20 @@ main {
   padding: 22px;
 }
 
+.demo-notice {
+  background: #eef7fb;
+  border: 1px solid #b8dce8;
+  border-left: 5px solid var(--brand);
+  border-radius: 8px;
+  color: #163544;
+  line-height: 1.45;
+  padding: 14px 16px;
+}
+
+.demo-notice strong {
+  color: var(--brand-dark);
+}
+
 .section-heading {
   align-items: end;
   display: flex;
