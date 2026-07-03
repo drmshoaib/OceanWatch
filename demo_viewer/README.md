@@ -34,7 +34,8 @@ http://localhost:8080/demo_viewer/
 ## Notes
 
 - There is no build step, npm install, React app, Vite project, or backend framework.
-- The map uses Leaflet from a CDN. If internet access is unavailable, the metadata, summary, vessel table, event table, warnings table, and file links still work.
+- The map uses Leaflet and OpenStreetMap tiles from CDNs. If internet access is unavailable, the metadata, summary, vessel table, event table, warnings table, and file links still work.
+- If map tiles appear blank or patchy, refresh the browser page and confirm network access to the Leaflet and OpenStreetMap tile CDNs.
 - Event evidence is read from the JSON report root `events` array. Older reports without `events` load with an empty event table.
 - Map event overlays are read from GeoJSON `analysis_event` features. They require Phase 3 GeoJSON output.
 - If reports are missing, the page shows the command needed to generate them.

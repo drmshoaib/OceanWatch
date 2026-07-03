@@ -90,6 +90,7 @@ function renderVessels(vessels) {
   }
 
   sorted.forEach((vessel) => {
+    const eventIds = compactEventIds(vessel);
     const row = document.createElement("tr");
     row.append(
       cell(vessel.vessel_id),
@@ -101,7 +102,7 @@ function renderVessels(vessels) {
       cell(formatNumber(vessel.low_speed_fraction, 3)),
       cell(formatNumber(vessel.turning_fraction, 3)),
       cell(formatEventCount(vessel)),
-      cell(formatEventIds(vessel), "event-ids"),
+      cell(eventIds.label, "event-ids", eventIds.title),
     );
     body.appendChild(row);
   });
@@ -175,11 +176,23 @@ function renderMap(geojson) {
   const map = L.map("map", {
     scrollWheelZoom: true,
   });
+  invalidateMapSize(map);
 
-  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+  const mapStatus = createMapStatus();
+  const tileLayer = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
     attribution: "&copy; OpenStreetMap contributors",
     maxZoom: 18,
-  }).addTo(map);
+  });
+  tileLayer.on("loading", () => {
+    mapStatus.set("tiles", "Map tiles are loading...");
+  });
+  tileLayer.on("load", () => {
+    mapStatus.clear("tiles");
+  });
+  tileLayer.on("tileerror", () => {
+    mapStatus.set("tiles", "Some map tiles failed to load. Refresh or check network access.");
+  });
+  tileLayer.addTo(map);
 
   const renderedLayers = L.featureGroup().addTo(map);
 
@@ -189,8 +202,10 @@ function renderMap(geojson) {
       {
         style: (feature) => ({
           color: riskColor(feature.properties?.risk_band),
-          opacity: 0.92,
-          weight: 4,
+          lineCap: "round",
+          lineJoin: "round",
+          opacity: 0.98,
+          weight: 5,
         }),
         onEachFeature: (feature, leafletLayer) => {
           const properties = feature.properties || {};
@@ -214,10 +229,10 @@ function renderMap(geojson) {
             className: `event-marker event-marker-${severityClassName(feature.properties?.severity)}`,
             color,
             fillColor: color,
-            fillOpacity: 0.84,
+            fillOpacity: 0.9,
             opacity: 1,
-            radius: 7,
-            weight: 2,
+            radius: 9,
+            weight: 3,
           });
         },
         style: (feature) => {
@@ -225,9 +240,11 @@ function renderMap(geojson) {
           return {
             className: `event-line event-line-${severityClassName(feature.properties?.severity)}`,
             color,
-            dashArray: "5 5",
+            dashArray: "7 6",
+            lineCap: "round",
+            lineJoin: "round",
             opacity: 0.95,
-            weight: 4,
+            weight: 5,
           };
         },
         onEachFeature: (feature, leafletLayer) => {
@@ -236,14 +253,18 @@ function renderMap(geojson) {
       },
     ).addTo(renderedLayers);
   } else {
-    showMapNote("No analysis_event features were found in reports/tracks.geojson. Vessel tracks are still shown.");
+    mapStatus.set("events", "No analysis_event features were found in reports/tracks.geojson. Vessel tracks are still shown.");
   }
 
   if (trackFeatures.length === 0) {
-    showMapNote("No vessel_track LineString features were found. Fitting the map to analysis_event features.");
+    mapStatus.set("tracks", "No vessel_track LineString features were found. Fitting the map to analysis_event features.");
   }
 
-  map.fitBounds(renderedLayers.getBounds(), { padding: [24, 24] });
+  map.fitBounds(renderedLayers.getBounds(), {
+    maxZoom: 13,
+    padding: [44, 44],
+  });
+  invalidateMapSize(map);
 }
 
 function isRenderableEventGeometry(feature) {
@@ -265,10 +286,31 @@ function eventPopupHtml(properties) {
   );
 }
 
-function showMapNote(message) {
-  const mapMessage = document.getElementById("map-message");
-  mapMessage.textContent = message;
-  mapMessage.hidden = false;
+function createMapStatus() {
+  const notes = new Map();
+  const render = () => {
+    const mapMessage = document.getElementById("map-message");
+    const messages = [...notes.values()];
+    mapMessage.textContent = messages.join(" ");
+    mapMessage.hidden = messages.length === 0;
+  };
+
+  return {
+    clear(key) {
+      notes.delete(key);
+      render();
+    },
+    set(key, message) {
+      notes.set(key, message);
+      render();
+    },
+  };
+}
+
+function invalidateMapSize(map) {
+  map.invalidateSize();
+  window.setTimeout(() => map.invalidateSize(), 120);
+  window.setTimeout(() => map.invalidateSize(), 400);
 }
 
 function showMissingReports() {
@@ -302,10 +344,13 @@ function setText(id, value) {
   document.getElementById(id).textContent = formatValue(value);
 }
 
-function cell(value, className = "") {
+function cell(value, className = "", title = "") {
   const td = document.createElement("td");
   if (className) {
     td.className = className;
+  }
+  if (title) {
+    td.title = title;
   }
   td.textContent = formatValue(value);
   return td;
@@ -350,11 +395,31 @@ function formatEventCount(vessel) {
   return "";
 }
 
-function formatEventIds(vessel) {
+function compactEventIds(vessel) {
   if (!Array.isArray(vessel.event_ids) || vessel.event_ids.length === 0) {
-    return "";
+    return { label: "", title: "" };
   }
-  return vessel.event_ids.join(", ");
+
+  const fullIds = vessel.event_ids.join("\n");
+  if (vessel.event_ids.length <= 2) {
+    return {
+      label: vessel.event_ids.map((eventId) => truncateText(eventId, 24)).join(", "),
+      title: fullIds,
+    };
+  }
+
+  return {
+    label: `${vessel.event_ids.length} events`,
+    title: fullIds,
+  };
+}
+
+function truncateText(value, maxLength) {
+  const text = String(value || "");
+  if (text.length <= maxLength) {
+    return text;
+  }
+  return `${text.slice(0, maxLength - 3)}...`;
 }
 
 function formatTimeWindow(event) {

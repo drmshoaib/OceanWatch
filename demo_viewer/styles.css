@@ -183,8 +183,8 @@ main {
   background: #dfe9ef;
   border: 1px solid var(--line);
   border-radius: 8px;
-  height: min(58vh, 560px);
-  min-height: 360px;
+  height: 520px;
+  min-height: 520px;
   overflow: hidden;
 }
 
@@ -251,6 +251,26 @@ table {
   border-collapse: collapse;
   min-width: 920px;
   width: 100%;
+}
+
+.vessel-table {
+  min-width: 1280px;
+  table-layout: fixed;
+  width: 1280px;
+}
+
+.vessel-table th:nth-child(1) {
+  width: 150px;
+}
+
+.vessel-table th:nth-child(3),
+.vessel-table th:nth-child(4),
+.vessel-table th:nth-child(9) {
+  width: 110px;
+}
+
+.vessel-table th:nth-child(10) {
+  width: 180px;
 }
 
 th,
@@ -333,11 +353,37 @@ tbody tr:hover {
 }
 
 .event-table {
-  min-width: 1080px;
+  min-width: 1340px;
+  table-layout: fixed;
+  width: 1340px;
+}
+
+.event-table th:nth-child(1) {
+  width: 110px;
+}
+
+.event-table th:nth-child(2) {
+  width: 190px;
+}
+
+.event-table th:nth-child(3) {
+  width: 150px;
+}
+
+.event-table th:nth-child(4) {
+  width: 250px;
+}
+
+.event-table th:nth-child(5) {
+  width: 230px;
+}
+
+.event-table th:nth-child(6) {
+  width: 410px;
 }
 
 .time-window {
-  min-width: 220px;
+  min-width: 0;
 }
 
 .event-area,
@@ -346,8 +392,19 @@ tbody tr:hover {
   overflow-wrap: anywhere;
 }
 
+.event-ids {
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .event-message {
-  min-width: 280px;
+  line-height: 1.4;
+  max-width: 410px;
+  min-width: 0;
+  width: 410px;
+  white-space: normal;
 }
 
 .status-panel {
@@ -404,6 +461,7 @@ code {
   }
 
   .map-panel {
-    min-height: 300px;
+    height: 340px;
+    min-height: 340px;
   }
 }
