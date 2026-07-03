@@ -1,0 +1,67 @@
+{
+  "events": [
+    {
+      "event_id": "FV-OCEAN-002:LOW_SPEED_CLUSTER:0:2",
+      "event_type": "LOW_SPEED_CLUSTER",
+      "message": "Low-speed cluster detected.",
+      "severity": "Low",
+      "vessel_id": "FV-OCEAN-002"
+    }
+  ],
+  "run_metadata": {
+    "config_hash": "fixture-config",
+    "generated_at": "2026-07-03T00:00:00Z",
+    "run_id": "api-test-run",
+    "software_version": "0.1.0",
+    "valid_row_count": 6,
+    "vessel_count": 2,
+    "warning_count": 0
+  },
+  "summary": {
+    "event_count": 1,
+    "highest_risk_band": "Low",
+    "highest_risk_score": 15.0,
+    "protected_area_count": 1,
+    "vessel_count": 2,
+    "warning_count": 0
+  },
+  "vessels": [
+    {
+      "event_count": 0,
+      "event_ids": [],
+      "risk_band": "Low",
+      "risk_components": {
+        "ais_gap": 0.0,
+        "loitering": 0.0,
+        "low_speed": 0.0,
+        "route_anomaly": 0.0,
+        "turning": 0.0
+      },
+      "risk_explanation": [
+        "No elevated risk indicators triggered by the current rule set."
+      ],
+      "risk_score": 0.0,
+      "vessel_id": "FV-OCEAN-001"
+    },
+    {
+      "event_count": 1,
+      "event_ids": [
+        "FV-OCEAN-002:LOW_SPEED_CLUSTER:0:2"
+      ],
+      "risk_band": "Low",
+      "risk_components": {
+        "ais_gap": 0.0,
+        "loitering": 0.0,
+        "low_speed": 100.0,
+        "route_anomaly": 0.0,
+        "turning": 0.0
+      },
+      "risk_explanation": [
+        "Low-speed behaviour is elevated."
+      ],
+      "risk_score": 15.0,
+      "vessel_id": "FV-OCEAN-002"
+    }
+  ],
+  "warnings": []
+}

@@ -66,3 +66,5 @@ Once dependencies have been installed and the C++ test tree exists, run the offl
 ```
 
 This avoids network access and uses the existing `.venv` plus existing CMake build output.
+
+The backend test suite includes API unit tests with a fake engine runner and a real-engine smoke test that skips when no compiled `OceanWatchAI` executable is available.

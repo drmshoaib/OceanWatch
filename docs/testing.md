@@ -84,12 +84,16 @@ python -m pytest backend\tests
 The backend tests cover:
 
 - upload and run creation through `POST /analysis-runs`
+- duplicate run ID rejection
 - run status responses with summary, warnings, and metadata
 - risk-ranked vessel leaderboard responses
 - vessel detail responses with events and GeoJSON features
 - report download
+- report-before-completion conflict responses
 - invalid upload extension handling
+- missing-engine failure status
 - engine command construction and missing executable errors
+- optional real-engine API smoke coverage when a compiled `OceanWatchAI` executable is available
 
 ## Offline Test Runner
 
@@ -103,6 +107,8 @@ By default, the script runs:
 
 - `python -m pytest backend\tests -q`
 - targeted CTest coverage for `cli_config_loading` and `phase3_end_to_end`
+
+The backend suite includes one real-engine smoke test. It runs automatically when a compiled `OceanWatchAI` executable is present in a known local build directory and skips cleanly otherwise.
 
 To run the full CTest suite from the existing build tree:
 

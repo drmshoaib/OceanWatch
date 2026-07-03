@@ -1,0 +1,50 @@
+{
+  "features": [
+    {
+      "geometry": {
+        "coordinates": [
+          [
+            1.384,
+            51.62
+          ],
+          [
+            1.389,
+            51.621
+          ]
+        ],
+        "type": "LineString"
+      },
+      "properties": {
+        "feature_type": "vessel_track",
+        "risk_band": "Low",
+        "risk_score": 15.0,
+        "vessel_id": "FV-OCEAN-002"
+      },
+      "type": "Feature"
+    },
+    {
+      "geometry": {
+        "coordinates": [
+          [
+            1.384,
+            51.62
+          ],
+          [
+            1.389,
+            51.621
+          ]
+        ],
+        "type": "LineString"
+      },
+      "properties": {
+        "event_id": "FV-OCEAN-002:LOW_SPEED_CLUSTER:0:2",
+        "event_type": "LOW_SPEED_CLUSTER",
+        "feature_type": "analysis_event",
+        "severity": "Low",
+        "vessel_id": "FV-OCEAN-002"
+      },
+      "type": "Feature"
+    }
+  ],
+  "type": "FeatureCollection"
+}
