@@ -153,12 +153,17 @@ function renderWarnings(warnings) {
 }
 
 function renderMap(geojson) {
+  // L.geoJSON converts GeoJSON [longitude, latitude] coordinates for Leaflet.
   const trackFeatures = (geojson.features || []).filter((feature) => {
     return feature?.properties?.feature_type === "vessel_track" && feature?.geometry?.type === "LineString";
   });
+  const eventFeatures = (geojson.features || []).filter((feature) => {
+    return feature?.properties?.feature_type === "analysis_event" && isRenderableEventGeometry(feature);
+  });
+  const allRenderableFeatures = [...trackFeatures, ...eventFeatures];
 
-  if (trackFeatures.length === 0) {
-    showMapMessage("No vessel_track LineString features were found in reports/tracks.geojson.");
+  if (allRenderableFeatures.length === 0) {
+    showMapMessage("No vessel_track or analysis_event features were found in reports/tracks.geojson.");
     return;
   }
 
@@ -176,26 +181,94 @@ function renderMap(geojson) {
     maxZoom: 18,
   }).addTo(map);
 
-  const layer = L.geoJSON(
-    { type: "FeatureCollection", features: trackFeatures },
-    {
-      style: (feature) => ({
-        color: riskColor(feature.properties?.risk_band),
-        opacity: 0.92,
-        weight: 4,
-      }),
-      onEachFeature: (feature, leafletLayer) => {
-        const properties = feature.properties || {};
-        leafletLayer.bindPopup(
-          `<strong>${escapeHtml(properties.vessel_id || "Unknown vessel")}</strong><br>` +
-            `Risk score: ${escapeHtml(formatNumber(properties.risk_score, 1))}<br>` +
-            `Risk band: ${escapeHtml(properties.risk_band || "-")}`,
-        );
-      },
-    },
-  ).addTo(map);
+  const renderedLayers = L.featureGroup().addTo(map);
 
-  map.fitBounds(layer.getBounds(), { padding: [24, 24] });
+  if (trackFeatures.length > 0) {
+    L.geoJSON(
+      { type: "FeatureCollection", features: trackFeatures },
+      {
+        style: (feature) => ({
+          color: riskColor(feature.properties?.risk_band),
+          opacity: 0.92,
+          weight: 4,
+        }),
+        onEachFeature: (feature, leafletLayer) => {
+          const properties = feature.properties || {};
+          leafletLayer.bindPopup(
+            `<strong>${escapeHtml(properties.vessel_id || "Unknown vessel")}</strong><br>` +
+              `Risk score: ${escapeHtml(formatNumber(properties.risk_score, 1))}<br>` +
+              `Risk band: ${escapeHtml(properties.risk_band || "-")}`,
+          );
+        },
+      },
+    ).addTo(renderedLayers);
+  }
+
+  if (eventFeatures.length > 0) {
+    L.geoJSON(
+      { type: "FeatureCollection", features: eventFeatures },
+      {
+        pointToLayer: (feature, latlng) => {
+          const color = severityColor(feature.properties?.severity);
+          return L.circleMarker(latlng, {
+            className: `event-marker event-marker-${severityClassName(feature.properties?.severity)}`,
+            color,
+            fillColor: color,
+            fillOpacity: 0.84,
+            opacity: 1,
+            radius: 7,
+            weight: 2,
+          });
+        },
+        style: (feature) => {
+          const color = severityColor(feature.properties?.severity);
+          return {
+            className: `event-line event-line-${severityClassName(feature.properties?.severity)}`,
+            color,
+            dashArray: "5 5",
+            opacity: 0.95,
+            weight: 4,
+          };
+        },
+        onEachFeature: (feature, leafletLayer) => {
+          leafletLayer.bindPopup(eventPopupHtml(feature.properties || {}));
+        },
+      },
+    ).addTo(renderedLayers);
+  } else {
+    showMapNote("No analysis_event features were found in reports/tracks.geojson. Vessel tracks are still shown.");
+  }
+
+  if (trackFeatures.length === 0) {
+    showMapNote("No vessel_track LineString features were found. Fitting the map to analysis_event features.");
+  }
+
+  map.fitBounds(renderedLayers.getBounds(), { padding: [24, 24] });
+}
+
+function isRenderableEventGeometry(feature) {
+  const geometryType = feature?.geometry?.type;
+  return geometryType === "Point" || geometryType === "LineString";
+}
+
+function eventPopupHtml(properties) {
+  const timeWindow = formatTimeWindow(properties);
+  const area = formatEventArea(properties);
+  const areaLine = area === "-" ? "" : `<br>Area: ${escapeHtml(area)}`;
+  return (
+    `<strong>${escapeHtml(properties.event_type || "Analysis event")}</strong><br>` +
+    `Severity: ${escapeHtml(properties.severity || "-")}<br>` +
+    `Vessel: ${escapeHtml(properties.vessel_id || "-")}<br>` +
+    `Time: ${escapeHtml(timeWindow || "-")}` +
+    areaLine +
+    `<br>${escapeHtml(properties.message || "")}`
+  );
+}
+
+function showMapNote(message) {
+  const mapMessage = document.getElementById("map-message");
+  mapMessage.textContent = message;
+  mapMessage.hidden = false;
 }
 
 function showMissingReports() {
@@ -217,8 +290,10 @@ function clearReportPlaceholders() {
 
 function showMapMessage(message) {
   const map = document.getElementById("map");
+  const legend = document.querySelector(".map-legend");
   const mapMessage = document.getElementById("map-message");
   map.classList.add("is-hidden");
+  legend?.classList.add("is-hidden");
   mapMessage.textContent = message;
   mapMessage.hidden = false;
 }
@@ -296,7 +371,7 @@ function formatTimeWindow(event) {
 
 function formatEventArea(event) {
   if (!event.area_name) {
-    return "—";
+    return "-";
   }
   if (event.area_geometry_type) {
     return `${event.area_name} (${event.area_geometry_type})`;
@@ -333,6 +408,29 @@ function riskColor(riskBand) {
     default:
       return "#247a4d";
   }
+}
+
+function severityColor(severity) {
+  switch (String(severity || "").toLowerCase()) {
+    case "critical":
+      return "#8f1d2c";
+    case "high":
+      return "#b63d22";
+    case "medium":
+      return "#9a6a00";
+    case "low":
+      return "#247a4d";
+    default:
+      return "#5d6b78";
+  }
+}
+
+function severityClassName(severity) {
+  const normalized = String(severity || "").toLowerCase();
+  if (["low", "medium", "high", "critical"].includes(normalized)) {
+    return normalized;
+  }
+  return "unknown";
 }
 
 function escapeHtml(value) {
