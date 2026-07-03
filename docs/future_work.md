@@ -27,8 +27,9 @@ OceanWatchAI is currently a transparent AIS trajectory analysis prototype. The n
 
 ## Reporting And Analyst Workflow
 
-- Add map visualisations for tracks and protected areas.
-- Add interactive filtering by risk band, component score, and vessel id.
+- Add protected-area polygon overlays to the dashboard map.
+- Add saved analyst notes, adjudication status, and exportable case summaries.
+- Add deeper interactive filtering by component score, vessel id, event type, and protected-area status.
 - Export richer JSON for downstream systems.
 - Add report provenance metadata such as model version, data source, and run timestamp.
 
@@ -37,8 +38,8 @@ OceanWatchAI is currently a transparent AIS trajectory analysis prototype. The n
 - Benchmark on larger track volumes.
 - Add memory and runtime profiling.
 - Add structured logging.
-- Add configuration files for thresholds and scoring weights.
-- Add CI builds for Windows and Linux.
+- Add production deployment packaging for the backend and dashboard.
+- Add authentication and access control.
 
 ## Data Integration
 

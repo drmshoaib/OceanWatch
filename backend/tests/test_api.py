@@ -82,6 +82,21 @@ def post_sample_run(client: TestClient, run_id: str = "api-test-run"):
         )
 
 
+def test_local_dashboard_origin_is_allowed_by_cors(tmp_path):
+    client, _, _ = make_client(tmp_path)
+
+    response = client.options(
+        "/health",
+        headers={
+            "Origin": "http://127.0.0.1:5173",
+            "Access-Control-Request-Method": "GET",
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.headers["access-control-allow-origin"] == "http://127.0.0.1:5173"
+
+
 def test_analysis_run_upload_status_vessels_detail_and_report(tmp_path):
     client, runner, _ = make_client(tmp_path)
 

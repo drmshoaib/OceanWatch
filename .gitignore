@@ -45,6 +45,12 @@ backend/backend_data/
 *.sqlite
 *.sqlite3
 
+# Frontend local state
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+frontend/*.tsbuildinfo
+
 # OS/editor noise
 .DS_Store
 Thumbs.db

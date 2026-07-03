@@ -15,6 +15,10 @@ class BackendSettings:
     engine_executable: Path | None = None
     default_config_path: Path = REPO_ROOT / "configs" / "default_config.json"
     database_url: str = f"sqlite:///{(REPO_ROOT / 'backend_data' / 'oceanwatch.sqlite').as_posix()}"
+    cors_origins: tuple[str, ...] = (
+        "http://127.0.0.1:5173",
+        "http://localhost:5173",
+    )
 
     @classmethod
     def from_env(cls) -> "BackendSettings":
@@ -41,10 +45,18 @@ class BackendSettings:
             f"sqlite:///{(data_dir / 'oceanwatch.sqlite').as_posix()}",
         )
 
+        cors_origins_value = os.environ.get("OCEANWATCHAI_CORS_ORIGINS")
+        cors_origins = (
+            tuple(origin.strip() for origin in cors_origins_value.split(",") if origin.strip())
+            if cors_origins_value
+            else cls().cors_origins
+        )
+
         return cls(
             repo_root=repo_root,
             data_dir=data_dir,
             engine_executable=engine_executable,
             default_config_path=default_config_path,
             database_url=database_url,
+            cors_origins=cors_origins,
         )

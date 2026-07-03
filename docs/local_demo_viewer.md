@@ -2,7 +2,7 @@
 
 The local demo viewer is a static web page for visualising existing OceanWatchAI Phase 3 engine outputs. It is intended for quick localhost demos and manual review of generated JSON and GeoJSON reports.
 
-It is not the production MVP frontend. It does not add new engine behaviour, change output schemas, or replace a future backend/dashboard.
+It is not the main MVP dashboard. It does not add new engine behaviour, change output schemas, or replace the backend-backed React dashboard under `frontend/`.
 
 Demo data notice: The bundled sample AIS and protected-area files are synthetic and are provided for testing and demonstration only. Results should not be interpreted as real vessel behaviour or evidence of illegal activity.
 

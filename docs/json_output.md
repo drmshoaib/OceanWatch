@@ -1,6 +1,6 @@
 # JSON Output
 
-OceanWatchAI can write an optional structured JSON report with `--json-output <path>`. The JSON report is intended for future backend/API and dashboard integration, including FastAPI services and React/MapLibre clients.
+OceanWatchAI can write an optional structured JSON report with `--json-output <path>`. The JSON report is used for backend/API and dashboard integration, including the FastAPI service and React dashboard.
 
 Example:
 

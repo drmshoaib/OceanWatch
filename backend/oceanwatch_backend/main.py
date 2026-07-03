@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from fastapi import BackgroundTasks, FastAPI, File, Form, HTTPException, Query, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 
 from .db import AnalysisDatabase, AnalysisRepository
@@ -49,6 +50,13 @@ def create_app(
         title="OceanWatchAI Backend",
         version="0.1.0",
         summary="API wrapper for the OceanWatchAI C++ AIS analysis engine.",
+    )
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=list(active_settings.cors_origins),
+        allow_credentials=False,
+        allow_methods=["GET", "POST", "OPTIONS"],
+        allow_headers=["*"],
     )
     app.state.repository = active_repository
     app.state.store = active_store

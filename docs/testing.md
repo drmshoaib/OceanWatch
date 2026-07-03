@@ -4,6 +4,8 @@ OceanWatchAI uses Catch2 unit tests and CTest integration through CMake. The sui
 
 The FastAPI backend has a separate Python test suite under `backend/tests`. These tests use a fake engine runner so API behaviour can be checked without rebuilding or executing the C++ binary.
 
+The React analyst dashboard has a separate frontend build check under `frontend/`. It type-checks the TypeScript app and creates a Vite production build.
+
 ## Test Layers
 
 ### Unit Tests
@@ -97,6 +99,19 @@ The backend tests cover:
 - persisted completed-run reopening after generated JSON and GeoJSON files are removed
 - run-history ordering/filtering for dashboard use
 - Alembic initial migration smoke coverage
+- local dashboard CORS origin coverage
+
+## Frontend Build Check
+
+Install frontend dependencies and run the production build from the repository root:
+
+```powershell
+cd frontend
+npm install
+npm run build
+```
+
+The build script runs no-emit TypeScript checks for the app and Vite config before creating the Vite bundle under `frontend/dist/`.
 
 ## Offline Test Runner
 
@@ -110,6 +125,8 @@ By default, the script runs:
 
 - `python -m pytest backend\tests -q`
 - targeted CTest coverage for `cli_config_loading` and `phase3_end_to_end`
+
+The offline runner does not install Node dependencies or build the frontend. Run `npm run build` in `frontend/` when validating dashboard changes.
 
 The backend suite includes one real-engine smoke test. It runs automatically when a compiled `OceanWatchAI` executable is present in a known local build directory and skips cleanly otherwise.
 

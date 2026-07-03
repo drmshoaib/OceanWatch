@@ -6,9 +6,9 @@
 ![Catch2](https://img.shields.io/badge/tests-Catch2-2E7D32)
 ![License: MIT](https://img.shields.io/badge/license-MIT-blue)
 
-OceanWatchAI is a C++20 maritime intelligence MVP engine that analyses AIS vessel trajectory data and produces explainable suspicious-behaviour risk reports relevant to illegal fishing detection.
+OceanWatchAI is a maritime intelligence MVP that analyses AIS vessel trajectory data and produces explainable suspicious-behaviour risk reports relevant to illegal fishing detection. The core analysis engine is written in C++20, with a FastAPI backend and a React analyst dashboard layered on top for local review workflows.
 
-The project focuses on transparent data engineering and deterministic scoring rather than black-box prediction. It ingests AIS CSV files, groups records into vessel tracks, computes configurable movement features, evaluates configurable rule-based risk indicators, optionally checks proximity to protected areas defined as CSV circles or GeoJSON Polygon/MultiPolygon boundaries, and writes CSV, Markdown, JSON, and GeoJSON outputs suitable for review, backend integration, or map visualisation.
+The project focuses on transparent data engineering and deterministic scoring rather than black-box prediction. It ingests AIS CSV files, groups records into vessel tracks, computes configurable movement features, evaluates configurable rule-based risk indicators, optionally checks proximity to protected areas defined as CSV circles or GeoJSON Polygon/MultiPolygon boundaries, and writes CSV, Markdown, JSON, and GeoJSON outputs suitable for review, backend integration, or dashboard visualisation.
 
 ## Why This Matters
 
@@ -31,11 +31,12 @@ This project is intentionally scoped to AIS trajectory data. It does not process
 - CSV, GitHub-friendly Markdown, structured JSON, and GeoJSON track/event output
 - Stable CLI flags for backend/API orchestration
 - FastAPI backend foundation for upload, run status, vessel rankings, vessel detail, and report download
+- React analyst dashboard for upload, run history, filtering, vessel detail, report download, and map review
 - Catch2 unit tests covering parser, geospatial, feature, risk, anomaly, protected-area, and report logic
 
 ## MVP Engine Status
 
-Phase 1 hardening is complete. OceanWatchAI is now a hardened CLI analysis engine that can be called from scripts, jobs, or a backend service. It is suitable as the analysis core behind a dashboard workflow, but it is not yet a full production web application, live AIS service, or analyst UI.
+Phase 1 hardening is complete. OceanWatchAI is now a hardened CLI analysis engine that can be called from scripts, jobs, a backend service, or the local analyst dashboard. It is suitable as the analysis core behind an MVP review workflow, but it is not yet a production web application or live AIS service.
 
 Current engine capabilities include AIS CSV ingestion, configurable feature extraction, configurable deterministic risk scoring, protected-area proximity, structured warnings, run metadata and provenance, and CSV, Markdown, JSON, and GeoJSON outputs.
 
@@ -58,6 +59,12 @@ A FastAPI backend foundation is available under `backend/`. It accepts AIS CSV u
 The backend now includes a SQLAlchemy persistence foundation. SQLite is the default local database, with `OCEANWATCHAI_DATABASE_URL` available for PostgreSQL-compatible deployments later. Completed analysis runs persist run metadata, uploaded-file records, generated-report records, vessel payloads, event payloads, warnings, and GeoJSON map features so run history, status, leaderboard, and vessel-detail endpoints can reopen completed runs from the database.
 
 Alembic migration scaffolding is available for the initial backend schema. PostgreSQL/PostGIS spatial database operations, authentication, and durable job processing remain future MVP work.
+
+## Analyst Dashboard Status
+
+A React and TypeScript analyst dashboard is available under `frontend/`. It connects to the FastAPI backend, checks backend health, uploads AIS/protected-area/config files, lists persisted analysis runs, filters vessel rankings, opens vessel detail, displays GeoJSON tracks/events on a Leaflet map, and links to generated CSV, Markdown, JSON, and GeoJSON reports.
+
+The dashboard is a local MVP interface. Authentication, multi-user workflow, saved analyst notes, production deployment, and protected-area polygon overlays remain future work.
 
 ## Visual Overview
 
@@ -252,7 +259,7 @@ Markdown report sections:
 
 ## Screenshots
 
-The current project is a command-line prototype, so these are screenshot-style previews generated from the sample CLI workflow and report outputs. A future dashboard can replace or extend these with live map and analyst UI screenshots.
+These screenshot-style previews are generated from the sample CLI workflow and report outputs. The React dashboard now provides the local browser workflow; dashboard screenshots can replace or extend these previews later.
 
 ### CLI Run
 
@@ -292,6 +299,7 @@ C++ is a good fit for this prototype because maritime trajectory analysis can be
 - [Phase 3 event evidence](docs/phase_3_event_evidence.md)
 - [Backend service](docs/backend_service.md)
 - [Backend persistence](docs/backend_persistence.md)
+- [Analyst dashboard](docs/analyst_dashboard.md)
 - [Configuration](docs/configuration.md)
 - [CLI reference](docs/cli_reference.md)
 - [Warnings and errors](docs/warnings_and_errors.md)
@@ -410,6 +418,26 @@ Open `http://localhost:8080/demo_viewer/`.
 
 More detail: [docs/local_demo_viewer.md](docs/local_demo_viewer.md)
 
+## Analyst Dashboard
+
+Run the FastAPI backend from the repository root:
+
+```powershell
+uvicorn oceanwatch_backend.main:app --app-dir backend --reload
+```
+
+Then run the dashboard:
+
+```powershell
+cd frontend
+npm install
+npm run dev
+```
+
+Open `http://127.0.0.1:5173/`.
+
+More detail: [docs/analyst_dashboard.md](docs/analyst_dashboard.md)
+
 For help:
 
 ```powershell
@@ -426,6 +454,7 @@ data/sample/     Small AIS and protected-area CSV/GeoJSON fixtures
 docs/            Architecture and methods documentation
 configs/         Runtime analysis configuration defaults
 backend/         FastAPI backend wrapper around the C++ engine
+frontend/        React analyst dashboard for the backend API
 ```
 
 ## Limitations
@@ -442,6 +471,7 @@ backend/         FastAPI backend wrapper around the C++ engine
 - The backend currently uses local filesystem report files plus SQLAlchemy persistence; PostgreSQL/PostGIS hardening is not implemented yet.
 - The backend currently uses FastAPI background tasks, not a durable production queue.
 - The backend persistence layer stores GeoJSON map features but does not perform PostGIS spatial queries yet.
+- The dashboard is a local MVP interface without authentication, analyst notes, or production deployment packaging.
 - The route anomaly component is a lightweight statistical/proxy signal, not a trained behavioural model.
 - The CLI currently uses the default route-anomaly proxy; z-score/MAD anomaly scoring is available as a library module.
 - The system does not use satellite imagery, radar, weather, ownership records, licensing records, or catch documentation.
@@ -454,8 +484,8 @@ backend/         FastAPI backend wrapper around the C++ engine
 - Vessel-type-aware baselines
 - More realistic route anomaly models
 - Integration with known ports, fishing grounds, EEZs, and seasonal closures
-- Backend persistence, authentication, and durable job processing
-- Report visualisations and map-based review UI
+- Backend authentication and durable job processing
+- Deeper dashboard workflows, analyst notes, and case-management style review
 - Benchmarking and profiling on larger track volumes
 
 See [docs/future_work.md](docs/future_work.md).

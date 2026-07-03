@@ -66,6 +66,12 @@ To override the database URL:
 $env:OCEANWATCHAI_DATABASE_URL = "sqlite:///C:/path/to/backend_data/oceanwatch.sqlite"
 ```
 
+To override allowed browser origins for the dashboard:
+
+```powershell
+$env:OCEANWATCHAI_CORS_ORIGINS = "http://127.0.0.1:5173,http://localhost:5173"
+```
+
 ## Example Upload
 
 ```powershell
