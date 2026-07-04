@@ -24,6 +24,7 @@ This project is intentionally scoped to AIS trajectory data. It does not process
 - Haversine distance, heading-change, elapsed-time, speed consistency, and acceleration utilities
 - Configurable feature extraction for low-speed behaviour, turning, AIS gaps, duration, and distance
 - Configurable deterministic risk scoring with component explanations and risk bands
+- Built-in scoring profiles for default and protected-area monitoring workflows
 - Lightweight z-score and median absolute deviation anomaly detection
 - Protected-area proximity for CSV circle definitions and GeoJSON Polygon/MultiPolygon boundaries
 - Event-level evidence in Markdown, JSON, and GeoJSON reports for analyst triage
@@ -62,7 +63,7 @@ Alembic migration scaffolding is available for the initial backend schema. Postg
 
 ## Analyst Dashboard Status
 
-A React and TypeScript analyst dashboard is available under `frontend/`. It connects to the FastAPI backend, checks backend health, shows a default sample-data analysis run on first startup, uploads AIS/protected-area/config files, lists persisted analysis runs, filters vessel rankings, opens vessel detail, displays GeoJSON tracks/events on a Leaflet map, and links to generated CSV, Markdown, JSON, and GeoJSON reports.
+A React and TypeScript analyst dashboard is available under `frontend/`. It connects to the FastAPI backend, checks backend health, shows a default sample-data analysis run on first startup, uploads AIS/protected-area/config files, selects built-in scoring profiles, lists persisted analysis runs, filters vessel rankings, opens vessel detail, displays GeoJSON tracks/events on a Leaflet map, and links to generated CSV, Markdown, JSON, and GeoJSON reports.
 
 The dashboard is a local MVP interface. It has live-refresh tracking over the backend API, but external live AIS feed ingestion still requires a data provider and remains future work. Authentication, multi-user workflow, saved analyst notes, production deployment, and protected-area polygon overlays remain future work.
 

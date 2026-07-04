@@ -9,6 +9,7 @@ The backend stores each analysis run under a local run directory, saves uploaded
 Implemented in this phase:
 
 - `POST /analysis-runs` for AIS CSV upload, optional protected-area upload, optional config upload, and job creation
+- `GET /scoring-profiles` for built-in risk-scoring profile discovery
 - `GET /analysis-runs` for dashboard run history
 - `GET /analysis-runs/{run_id}` for status, summary, warnings, and run metadata
 - `GET /analysis-runs/{run_id}/vessels` for a risk-ranked vessel leaderboard
@@ -79,6 +80,12 @@ $env:OCEANWATCHAI_DEMO_RUN_ID = "local-demo"
 $env:OCEANWATCHAI_DEMO_AIS = "C:\path\to\sample.csv"
 ```
 
+The backend exposes built-in scoring profiles from `configs/default_config.json` and `configs/profiles/*.json`. Override the profile directory with:
+
+```powershell
+$env:OCEANWATCHAI_CONFIG_PROFILES_DIR = "C:\path\to\profiles"
+```
+
 To override allowed browser origins for the dashboard:
 
 ```powershell
@@ -90,14 +97,18 @@ $env:OCEANWATCHAI_CORS_ORIGINS = "http://127.0.0.1:5173,http://localhost:5173"
 ```powershell
 curl.exe -X POST http://127.0.0.1:8000/analysis-runs `
   -F "run_id=local-api-demo" `
+  -F "scoring_profile=protected-area-monitoring" `
   -F "ais_file=@data/sample/sample_ais.csv;type=text/csv" `
   -F "protected_areas_file=@data/sample/protected_areas.geojson;type=application/geo+json"
 ```
+
+If `config_file` is included in the upload, it overrides `scoring_profile` and the run is recorded as `custom-upload`.
 
 Then inspect:
 
 ```powershell
 curl.exe http://127.0.0.1:8000/analysis-runs
+curl.exe http://127.0.0.1:8000/scoring-profiles
 curl.exe http://127.0.0.1:8000/analysis-runs/local-api-demo
 curl.exe http://127.0.0.1:8000/analysis-runs/local-api-demo/vessels
 curl.exe http://127.0.0.1:8000/analysis-runs/local-api-demo/vessels/FV-OCEAN-002

@@ -14,6 +14,7 @@ class BackendSettings:
     data_dir: Path = REPO_ROOT / "backend_data"
     engine_executable: Path | None = None
     default_config_path: Path = REPO_ROOT / "configs" / "default_config.json"
+    config_profiles_dir: Path = REPO_ROOT / "configs" / "profiles"
     database_url: str = f"sqlite:///{(REPO_ROOT / 'backend_data' / 'oceanwatch.sqlite').as_posix()}"
     demo_run_enabled: bool = True
     demo_run_id: str = "demo-sample-run"
@@ -42,6 +43,13 @@ class BackendSettings:
             Path(default_config_value).resolve()
             if default_config_value
             else repo_root / "configs" / "default_config.json"
+        )
+
+        config_profiles_value = os.environ.get("OCEANWATCHAI_CONFIG_PROFILES_DIR")
+        config_profiles_dir = (
+            Path(config_profiles_value).resolve()
+            if config_profiles_value
+            else repo_root / "configs" / "profiles"
         )
 
         database_url = os.environ.get(
@@ -76,6 +84,7 @@ class BackendSettings:
             data_dir=data_dir,
             engine_executable=engine_executable,
             default_config_path=default_config_path,
+            config_profiles_dir=config_profiles_dir,
             database_url=database_url,
             demo_run_enabled=demo_run_enabled,
             demo_run_id=demo_run_id,

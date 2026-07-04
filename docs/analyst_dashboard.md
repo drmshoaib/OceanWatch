@@ -10,9 +10,10 @@ Implemented:
 
 - Seed a default demo analysis run from the checked-in sample AIS CSV on backend startup.
 - Upload an AIS CSV file with optional protected-area and config files.
+- Select a built-in scoring profile, with uploaded config JSON treated as a custom override.
 - Review persisted analysis runs from `GET /analysis-runs`.
 - Filter run history by status.
-- Inspect run status, summary counts, warnings, and report links.
+- Inspect run status, profile, config hash, summary counts, warnings, and report links.
 - Filter vessel rankings by risk band, minimum score, protected-area activity, and AIS gaps.
 - Inspect vessel explanations, event evidence, and GeoJSON map features.
 - Track updates through live dashboard refresh over the backend API.
@@ -91,6 +92,15 @@ The dashboard's live mode polls the backend every few seconds and refreshes run 
 
 External real-time AIS streaming is not included yet. That needs a licensed AIS feed or another provider-backed ingestion service.
 
+## Scoring Profiles
+
+The upload form lists built-in profiles from `GET /scoring-profiles`:
+
+- `default`: balanced general-purpose scoring.
+- `protected-area-monitoring`: more sensitive protected-area review.
+
+When a run is created without a custom config upload, the backend copies the selected profile config into the run folder and passes it to the engine. Run Status shows the selected profile and the engine's config hash. Uploading a config JSON records the run as `custom-upload` and overrides the selected profile.
+
 ## Build
 
 ```powershell
@@ -105,6 +115,7 @@ The production build writes to `frontend/dist/`, which is ignored by Git.
 The dashboard depends on the current backend MVP endpoints:
 
 - `GET /health`
+- `GET /scoring-profiles`
 - `POST /analysis-runs`
 - `GET /analysis-runs`
 - `GET /analysis-runs/{run_id}`

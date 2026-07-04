@@ -1,0 +1,40 @@
+{
+  "profile": {
+    "id": "protected-area-monitoring",
+    "name": "Protected Area Monitoring",
+    "description": "More sensitive review profile for vessels operating inside or near protected-area boundaries.",
+    "version": "2026.07",
+    "schema_version": 1
+  },
+  "feature_extraction": {
+    "low_speed_min_knots": 0.8,
+    "low_speed_max_knots": 5.5,
+    "high_turning_threshold_deg": 40.0,
+    "ais_gap_threshold_hours": 1.5,
+    "suspicious_manoeuvre_turning_weight": 0.65,
+    "suspicious_manoeuvre_gap_weight": 0.35
+  },
+  "risk_scoring": {
+    "loitering_weight": 0.35,
+    "ais_gap_weight": 0.25,
+    "low_speed_weight": 0.20,
+    "turning_weight": 0.15,
+    "route_anomaly_weight": 0.05,
+    "ais_gap_threshold_hours": 1.5,
+    "severe_ais_gap_hours": 5.0,
+    "max_gap_scale_hours": 8.0,
+    "gap_count_scale": 2.5,
+    "elevated_component_threshold": 45.0
+  },
+  "risk_bands": {
+    "low_upper_bound": 20.0,
+    "medium_upper_bound": 45.0,
+    "high_upper_bound": 70.0
+  },
+  "protected_area": {
+    "near_buffer_km": 8.0,
+    "loitering_time_threshold_hours": 0.5,
+    "inside_score_per_hour": 70.0,
+    "near_score_per_hour": 35.0
+  }
+}

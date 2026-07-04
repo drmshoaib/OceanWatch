@@ -19,6 +19,7 @@ import {
   getVesselDetail,
   getVessels,
   listRuns,
+  listScoringProfiles,
   reportUrl,
 } from "./api";
 import type {
@@ -27,6 +28,7 @@ import type {
   RunHistoryItem,
   RunState,
   RunStatusResponse,
+  ScoringProfile,
   Vessel,
   VesselDetailResponse,
 } from "./types";
@@ -50,6 +52,8 @@ function App() {
   const [minScore, setMinScore] = useState(0);
   const [protectedOnly, setProtectedOnly] = useState(false);
   const [aisGapOnly, setAisGapOnly] = useState(false);
+  const [scoringProfiles, setScoringProfiles] = useState<ScoringProfile[]>([]);
+  const [selectedScoringProfile, setSelectedScoringProfile] = useState("default");
   const [uploading, setUploading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [liveMode, setLiveMode] = useState(true);
@@ -103,6 +107,27 @@ function App() {
   useEffect(() => {
     void refreshRuns(statusFilter, selectedRunId);
   }, [statusFilter]);
+
+  useEffect(() => {
+    let cancelled = false;
+    listScoringProfiles()
+      .then((response) => {
+        if (cancelled) {
+          return;
+        }
+        setScoringProfiles(response.profiles);
+        setSelectedScoringProfile(response.default_profile_id || response.profiles[0]?.id || "default");
+      })
+      .catch((caught) => {
+        if (!cancelled) {
+          setError(errorMessage(caught));
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     if (!liveMode) {
@@ -226,6 +251,7 @@ function App() {
         aisFile,
         protectedAreasFile: protectedInputRef.current?.files?.[0] || null,
         configFile: configInputRef.current?.files?.[0] || null,
+        scoringProfile: selectedScoringProfile,
       });
       setMessage(`Run ${response.run_id} queued.`);
       event.currentTarget.reset();
@@ -280,6 +306,23 @@ function App() {
               <input ref={protectedInputRef} type="file" accept=".csv,.geojson,.json,application/geo+json,application/json" />
             </label>
             <label>
+              <span>Scoring Profile</span>
+              <select
+                value={selectedScoringProfile}
+                onChange={(event) => setSelectedScoringProfile(event.target.value)}
+              >
+                {scoringProfiles.length === 0 ? (
+                  <option value="default">Default</option>
+                ) : (
+                  scoringProfiles.map((profile) => (
+                    <option key={profile.id} value={profile.id}>
+                      {profile.name}
+                    </option>
+                  ))
+                )}
+              </select>
+            </label>
+            <label>
               <span>Config JSON</span>
               <input ref={configInputRef} type="file" accept=".json,application/json" />
             </label>
@@ -292,7 +335,7 @@ function App() {
               <span>{uploading ? "Uploading" : "Run Analysis"}</span>
             </button>
           </form>
-          <p className="demo-note">Default sample AIS data loads automatically; uploaded CSVs create new runs.</p>
+          <p className="demo-note">Default sample AIS data loads automatically; uploaded config JSON overrides the selected profile.</p>
           <p className="disclaimer">Risk triage only. Outputs require analyst review and are not legal determinations.</p>
         </section>
 
@@ -460,6 +503,8 @@ function RunSummary({
   refreshing: boolean;
 }) {
   const summary = status?.summary;
+  const profile = profileName(status);
+  const hash = configHash(status);
   return (
     <div className="summary-layout">
       <div className="metric-tile">
@@ -485,6 +530,14 @@ function RunSummary({
       <div className="metric-tile">
         <span>Updated</span>
         <strong>{refreshing ? "Refreshing" : formatDate(status?.updated_at || run?.updated_at)}</strong>
+      </div>
+      <div className="metric-tile">
+        <span>Profile</span>
+        <strong>{profile}</strong>
+      </div>
+      <div className="metric-tile">
+        <span>Config Hash</span>
+        <strong>{hash}</strong>
       </div>
     </div>
   );
@@ -878,6 +931,34 @@ function hasProtectedAreaActivity(vessel: Vessel): boolean {
     return false;
   }
   return Number(summary.total_time_inside_hours || 0) > 0 || Number(summary.total_time_near_hours || 0) > 0;
+}
+
+function profileName(status: RunStatusResponse | null): string {
+  const inputs = asRecord(status?.inputs);
+  const profile = asRecord(inputs?.scoring_profile);
+  const config = asRecord(inputs?.config_file);
+  const name = profile?.name || config?.profile_name || profile?.id || config?.profile_id;
+  if (typeof name === "string" && name) {
+    return name;
+  }
+  const filename = config?.filename;
+  if (typeof filename === "string" && filename === "default_config.json") {
+    return "Default";
+  }
+  return "-";
+}
+
+function configHash(status: RunStatusResponse | null): string {
+  const metadata = asRecord(status?.run_metadata);
+  const hash = metadata?.config_hash;
+  return typeof hash === "string" && hash ? hash : "-";
+}
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return null;
+  }
+  return value as Record<string, unknown>;
 }
 
 function formatEventWindow(event: { start_time?: string; end_time?: string }) {

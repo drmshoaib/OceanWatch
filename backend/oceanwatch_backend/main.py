@@ -17,8 +17,17 @@ from .models import (
     RunHistoryResponse,
     RunLinks,
     RunStatusResponse,
+    ScoringProfilesResponse,
     VesselDetailResponse,
     VesselListResponse,
+)
+from .profiles import (
+    DEFAULT_PROFILE_ID,
+    ScoringProfile,
+    ScoringProfileError,
+    custom_upload_profile,
+    get_scoring_profile,
+    list_scoring_profiles,
 )
 from .runner import EngineRunRequest, EngineRunner
 from .settings import BackendSettings
@@ -80,6 +89,21 @@ def create_app(
             "engine_available": _engine_is_available(active_runner),
         }
 
+    @app.get("/scoring-profiles", response_model=ScoringProfilesResponse)
+    def scoring_profiles() -> ScoringProfilesResponse:
+        try:
+            profiles = list_scoring_profiles(
+                active_settings.default_config_path,
+                active_settings.config_profiles_dir,
+            )
+        except ScoringProfileError as exc:
+            raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+        return ScoringProfilesResponse(
+            profiles=[profile.as_dict() for profile in profiles],
+            default_profile_id=DEFAULT_PROFILE_ID,
+        )
+
     @app.get("/analysis-runs", response_model=RunHistoryResponse)
     def list_analysis_runs(
         limit: int = Query(default=50, ge=1, le=200),
@@ -112,10 +136,21 @@ def create_app(
         ais_file: UploadFile = File(...),
         protected_areas_file: UploadFile | None = File(default=None),
         config_file: UploadFile | None = File(default=None),
+        scoring_profile: str = Form(default=DEFAULT_PROFILE_ID),
         run_id: str | None = Form(default=None),
     ) -> RunCreatedResponse:
         analysis_run_id = _normalise_run_id(run_id)
         _safe_suffix(ais_file, {".csv"})
+        try:
+            selected_profile = get_scoring_profile(
+                scoring_profile,
+                active_settings.default_config_path,
+                active_settings.config_profiles_dir,
+            )
+        except ScoringProfileError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+        active_profile = custom_upload_profile() if config_file is not None else selected_profile
         ais_path = active_store.uploads_dir(analysis_run_id) / "ais.csv"
         protected_path = _optional_upload_path(
             active_store.uploads_dir(analysis_run_id),
@@ -129,11 +164,13 @@ def create_app(
             "config",
             {".json"},
         )
+        effective_config_path = config_path or active_store.uploads_dir(analysis_run_id) / "config.json"
 
         inputs = {
             "ais_file": _upload_input_metadata(ais_file),
             "protected_areas_file": _upload_input_metadata(protected_areas_file),
-            "config_file": _upload_input_metadata(config_file),
+            "config_file": _config_input_metadata(config_file, selected_profile),
+            "scoring_profile": _profile_input_metadata(active_profile),
         }
 
         if active_repository.run_exists(analysis_run_id):
@@ -156,15 +193,17 @@ def create_app(
             )
         if config_file is not None and config_path is not None:
             await _save_upload(config_file, config_path, {".json"})
+        elif selected_profile.path.exists():
+            shutil.copyfile(selected_profile.path, effective_config_path)
 
         active_repository.upsert_run_metadata(metadata)
         active_repository.record_uploaded_files(
             analysis_run_id,
-            inputs,
+            _uploaded_file_inputs(inputs),
             {
                 "ais_file": ais_path,
                 "protected_areas_file": protected_path,
-                "config_file": config_path,
+                "config_file": effective_config_path,
             },
         )
 
@@ -176,7 +215,7 @@ def create_app(
             analysis_run_id,
             ais_path,
             protected_path,
-            config_path or active_settings.default_config_path,
+            effective_config_path,
         )
 
         return RunCreatedResponse(
@@ -355,6 +394,36 @@ def _upload_input_metadata(upload: UploadFile | None) -> dict[str, Any] | None:
     }
 
 
+def _config_input_metadata(upload: UploadFile | None, profile: ScoringProfile) -> dict[str, Any]:
+    if upload is not None:
+        return {
+            **(_upload_input_metadata(upload) or {}),
+            "source": "custom-upload",
+        }
+    return {
+        "filename": profile.path.name,
+        "content_type": "application/json",
+        "source": profile.source,
+        "profile_id": profile.id,
+        "profile_name": profile.name,
+        "profile_version": profile.version,
+    }
+
+
+def _profile_input_metadata(profile: ScoringProfile) -> dict[str, Any]:
+    return {
+        "id": profile.id,
+        "name": profile.name,
+        "description": profile.description,
+        "version": profile.version,
+        "source": profile.source,
+    }
+
+
+def _uploaded_file_inputs(inputs: dict[str, Any]) -> dict[str, Any]:
+    return {role: metadata for role, metadata in inputs.items() if role.endswith("_file")}
+
+
 def _execute_analysis(
     store: RunStore,
     runner: EngineRunner,
@@ -427,6 +496,15 @@ def _seed_default_demo_run(
     if protected_source is not None and not protected_source.exists():
         protected_source = None
 
+    try:
+        selected_profile = get_scoring_profile(
+            DEFAULT_PROFILE_ID,
+            settings.default_config_path,
+            settings.config_profiles_dir,
+        )
+    except ScoringProfileError:
+        return
+
     inputs = {
         "ais_file": {
             "filename": settings.demo_ais_path.name,
@@ -443,10 +521,14 @@ def _seed_default_demo_run(
             else None
         ),
         "config_file": {
-            "filename": settings.default_config_path.name,
+            "filename": selected_profile.path.name,
             "content_type": "application/json",
             "source": "demo",
+            "profile_id": selected_profile.id,
+            "profile_name": selected_profile.name,
+            "profile_version": selected_profile.version,
         },
+        "scoring_profile": _profile_input_metadata(selected_profile),
     }
 
     try:
@@ -469,10 +551,10 @@ def _seed_default_demo_run(
         shutil.copyfile(protected_source, protected_path)
 
     config_path = upload_dir / "config.json"
-    if settings.default_config_path.exists():
-        shutil.copyfile(settings.default_config_path, config_path)
+    if selected_profile.path.exists():
+        shutil.copyfile(selected_profile.path, config_path)
     else:
-        config_path = settings.default_config_path
+        config_path = selected_profile.path
 
     active_paths = {
         "ais_file": ais_path,
@@ -480,7 +562,7 @@ def _seed_default_demo_run(
         "config_file": config_path if config_path.exists() else None,
     }
     repository.upsert_run_metadata(metadata)
-    repository.record_uploaded_files(settings.demo_run_id, inputs, active_paths)
+    repository.record_uploaded_files(settings.demo_run_id, _uploaded_file_inputs(inputs), active_paths)
     _execute_analysis(
         store,
         runner,

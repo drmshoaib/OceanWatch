@@ -124,7 +124,85 @@ def test_demo_run_is_seeded_from_checked_in_sample_data(tmp_path):
     assert response_json["runs"][0]["status"] == "completed"
     assert runner.requests[0].run_id == "demo-sample-run"
     assert runner.requests[0].ais_path.name == "ais.csv"
+    assert runner.requests[0].config_path.name == "config.json"
     assert store.output_paths("demo-sample-run")["json"].exists()
+
+
+def test_scoring_profiles_endpoint_lists_built_in_profiles(tmp_path):
+    client, _, _ = make_client(tmp_path)
+
+    response = client.get("/scoring-profiles")
+
+    assert response.status_code == 200
+    response_json = response.json()
+    profile_ids = {profile["id"] for profile in response_json["profiles"]}
+    assert response_json["default_profile_id"] == "default"
+    assert "default" in profile_ids
+    assert "protected-area-monitoring" in profile_ids
+
+
+def test_analysis_run_uses_selected_scoring_profile(tmp_path):
+    client, runner, store = make_client(tmp_path)
+
+    with (
+        (REPO_ROOT / "data" / "sample" / "sample_ais.csv").open("rb") as ais_file,
+        (REPO_ROOT / "data" / "sample" / "protected_areas.geojson").open("rb") as protected_file,
+    ):
+        response = client.post(
+            "/analysis-runs",
+            data={
+                "run_id": "profile-run",
+                "scoring_profile": "protected-area-monitoring",
+            },
+            files={
+                "ais_file": ("sample_ais.csv", ais_file, "text/csv"),
+                "protected_areas_file": (
+                    "protected_areas.geojson",
+                    protected_file,
+                    "application/geo+json",
+                ),
+            },
+        )
+
+    assert response.status_code == 202
+    request = runner.requests[0]
+    assert request.config_path == store.uploads_dir("profile-run") / "config.json"
+    assert "protected-area-monitoring" in request.config_path.read_text(encoding="utf-8")
+
+    status = client.get("/analysis-runs/profile-run")
+    assert status.status_code == 200
+    status_json = status.json()
+    assert status_json["inputs"]["scoring_profile"]["id"] == "protected-area-monitoring"
+    assert status_json["inputs"]["config_file"]["profile_id"] == "protected-area-monitoring"
+
+
+def test_uploaded_config_overrides_selected_scoring_profile(tmp_path):
+    client, runner, _ = make_client(tmp_path)
+    custom_config = b'{"profile":{"id":"uploaded-test"},"risk_bands":{"low_upper_bound":10.0}}\n'
+
+    with (REPO_ROOT / "data" / "sample" / "sample_ais.csv").open("rb") as ais_file:
+        response = client.post(
+            "/analysis-runs",
+            data={
+                "run_id": "custom-config-run",
+                "scoring_profile": "protected-area-monitoring",
+            },
+            files={
+                "ais_file": ("sample_ais.csv", ais_file, "text/csv"),
+                "config_file": ("custom.json", custom_config, "application/json"),
+            },
+        )
+
+    assert response.status_code == 202
+    request = runner.requests[0]
+    assert request.config_path.name == "config.json"
+    assert "uploaded-test" in request.config_path.read_text(encoding="utf-8")
+
+    status = client.get("/analysis-runs/custom-config-run")
+    assert status.status_code == 200
+    status_json = status.json()
+    assert status_json["inputs"]["scoring_profile"]["id"] == "custom-upload"
+    assert status_json["inputs"]["config_file"]["source"] == "custom-upload"
 
 
 def test_analysis_run_upload_status_vessels_detail_and_report(tmp_path):

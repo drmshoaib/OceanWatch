@@ -1,4 +1,11 @@
 {
+  "profile": {
+    "id": "default",
+    "name": "Default",
+    "description": "Balanced general-purpose scoring for local OceanWatchAI demos and analyst review.",
+    "version": "2026.07",
+    "schema_version": 1
+  },
   "feature_extraction": {
     "low_speed_min_knots": 1.0,
     "low_speed_max_knots": 5.0,

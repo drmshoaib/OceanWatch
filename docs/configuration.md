@@ -10,6 +10,19 @@ configs/default_config.json
 
 Running without `--config` uses the same values as `configs/default_config.json`, so existing CLI behaviour and report values remain unchanged.
 
+## Built-In Profiles
+
+The backend and dashboard expose named scoring profiles for MVP review workflows:
+
+| Profile ID | File | Intended use |
+| --- | --- | --- |
+| `default` | `configs/default_config.json` | Balanced general-purpose analysis and demos. |
+| `protected-area-monitoring` | `configs/profiles/protected_area_monitoring.json` | More sensitive review of activity inside or near protected areas. |
+
+The profile metadata lives in each JSON file under the optional `profile` object. The C++ CLI ignores that metadata and applies the analysis sections below. The backend validates built-in profile files before listing them, including required sections, supported `schema_version`, weight totals, threshold ordering, and risk-band ordering.
+
+For backend runs, `POST /analysis-runs` accepts a `scoring_profile` form field. If no custom config file is uploaded, the backend copies the selected profile JSON into the run folder and passes that exact copy to the engine. If a config JSON is uploaded, the run is recorded as `custom-upload` and the uploaded config overrides the selected profile.
+
 ## CLI Example
 
 ```powershell
@@ -75,3 +88,13 @@ The CLI applies `feature_extraction`, `risk_scoring`, `risk_bands`, and `protect
 - Scale factors such as `max_gap_scale_hours` and `gap_count_scale` must be positive.
 
 Invalid config files cause the CLI to exit with an error before AIS analysis starts.
+
+## Run Provenance
+
+Every JSON report includes:
+
+- `run_metadata.config_file`: the config path passed to the engine.
+- `run_metadata.config_hash`: a deterministic FNV-1a 64-bit hash of the config bytes.
+- `config`: the effective analysis values used for scoring and event detection.
+
+Backend run status also records `inputs.scoring_profile` so analysts can see the selected profile name, version, and source beside the engine config hash.

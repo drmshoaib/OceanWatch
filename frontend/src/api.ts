@@ -3,6 +3,7 @@ import type {
   RunHistoryResponse,
   RunState,
   RunStatusResponse,
+  ScoringProfilesResponse,
   VesselDetailResponse,
   VesselListResponse,
 } from "./types";
@@ -48,6 +49,10 @@ export function listRuns(status?: RunState | "all"): Promise<RunHistoryResponse>
   return requestJson<RunHistoryResponse>(`/analysis-runs${query}`);
 }
 
+export function listScoringProfiles(): Promise<ScoringProfilesResponse> {
+  return requestJson<ScoringProfilesResponse>("/scoring-profiles");
+}
+
 export function getRun(runId: string): Promise<RunStatusResponse> {
   return requestJson<RunStatusResponse>(`/analysis-runs/${encodeURIComponent(runId)}`);
 }
@@ -75,6 +80,7 @@ export async function createRun(input: {
   aisFile: File;
   protectedAreasFile?: File | null;
   configFile?: File | null;
+  scoringProfile?: string;
 }) {
   const data = new FormData();
   data.append("ais_file", input.aisFile);
@@ -83,6 +89,9 @@ export async function createRun(input: {
   }
   if (input.configFile) {
     data.append("config_file", input.configFile);
+  }
+  if (input.scoringProfile) {
+    data.append("scoring_profile", input.scoringProfile);
   }
   if (input.runId?.trim()) {
     data.append("run_id", input.runId.trim());

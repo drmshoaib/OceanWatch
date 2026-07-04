@@ -25,6 +25,20 @@ export type RunHistoryResponse = {
   total_count: number;
 };
 
+export type ScoringProfile = {
+  id: string;
+  name: string;
+  description: string;
+  version: string;
+  source: string;
+  filename: string;
+};
+
+export type ScoringProfilesResponse = {
+  profiles: ScoringProfile[];
+  default_profile_id: string;
+};
+
 export type RunStatusResponse = {
   run_id: string;
   status: RunState;

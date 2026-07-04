@@ -39,6 +39,20 @@ class RunHistoryResponse(BaseModel):
     total_count: int
 
 
+class ScoringProfileItem(BaseModel):
+    id: str
+    name: str
+    description: str
+    version: str
+    source: str
+    filename: str
+
+
+class ScoringProfilesResponse(BaseModel):
+    profiles: list[ScoringProfileItem]
+    default_profile_id: str
+
+
 class RunStatusResponse(BaseModel):
     run_id: str
     status: RunState
