@@ -36,8 +36,10 @@ npm run build
 
 ## Current Scope
 
+- Seeded sample output appears automatically when the backend starts.
 - Upload AIS CSV and optional protected-area/config files.
 - Review persisted analysis runs.
 - Inspect status, warnings, run summary, vessel leaderboard, vessel detail, and map features.
+- Live refresh run history, vessel detail, and map features from the backend API.
 - Download generated CSV, Markdown, JSON, and GeoJSON reports.
 - Preserve the risk-triage framing: results are analyst review signals, not legal findings.

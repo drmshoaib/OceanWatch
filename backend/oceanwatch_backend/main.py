@@ -3,6 +3,7 @@ from __future__ import annotations
 import re
 import shutil
 import uuid
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any, Literal
 
@@ -46,10 +47,21 @@ def create_app(
     )
     active_repository.initialize()
 
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI):
+        _seed_default_demo_run(
+            active_settings,
+            active_store,
+            active_runner,
+            active_repository,
+        )
+        yield
+
     app = FastAPI(
         title="OceanWatchAI Backend",
         version="0.1.0",
         summary="API wrapper for the OceanWatchAI C++ AIS analysis engine.",
+        lifespan=lifespan,
     )
     app.add_middleware(
         CORSMiddleware,
@@ -397,6 +409,87 @@ def _execute_analysis(
             error=f"OceanWatchAI exited with code {result.return_code}",
         )
         repository.upsert_run_metadata(metadata)
+
+
+def _seed_default_demo_run(
+    settings: BackendSettings,
+    store: RunStore,
+    runner: EngineRunner,
+    repository: AnalysisRepository,
+) -> None:
+    if not settings.demo_run_enabled or repository.run_exists(settings.demo_run_id):
+        return
+
+    if not settings.demo_ais_path.exists():
+        return
+
+    protected_source = settings.demo_protected_areas_path
+    if protected_source is not None and not protected_source.exists():
+        protected_source = None
+
+    inputs = {
+        "ais_file": {
+            "filename": settings.demo_ais_path.name,
+            "content_type": "text/csv",
+            "source": "demo",
+        },
+        "protected_areas_file": (
+            {
+                "filename": protected_source.name,
+                "content_type": "application/geo+json",
+                "source": "demo",
+            }
+            if protected_source is not None
+            else None
+        ),
+        "config_file": {
+            "filename": settings.default_config_path.name,
+            "content_type": "application/json",
+            "source": "demo",
+        },
+    }
+
+    try:
+        metadata = store.create_run(settings.demo_run_id, inputs)
+    except RunAlreadyExistsError:
+        try:
+            metadata = store.load_metadata(settings.demo_run_id)
+        except RunNotFoundError:
+            return
+        repository.upsert_run_metadata(metadata)
+        return
+
+    upload_dir = store.uploads_dir(settings.demo_run_id)
+    ais_path = upload_dir / "ais.csv"
+    shutil.copyfile(settings.demo_ais_path, ais_path)
+
+    protected_path: Path | None = None
+    if protected_source is not None:
+        protected_path = upload_dir / f"protected_areas{protected_source.suffix}"
+        shutil.copyfile(protected_source, protected_path)
+
+    config_path = upload_dir / "config.json"
+    if settings.default_config_path.exists():
+        shutil.copyfile(settings.default_config_path, config_path)
+    else:
+        config_path = settings.default_config_path
+
+    active_paths = {
+        "ais_file": ais_path,
+        "protected_areas_file": protected_path,
+        "config_file": config_path if config_path.exists() else None,
+    }
+    repository.upsert_run_metadata(metadata)
+    repository.record_uploaded_files(settings.demo_run_id, inputs, active_paths)
+    _execute_analysis(
+        store,
+        runner,
+        repository,
+        settings.demo_run_id,
+        ais_path,
+        protected_path,
+        config_path,
+    )
 
 
 def _links_for_run(run_id: str) -> RunLinks:

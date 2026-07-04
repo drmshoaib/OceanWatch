@@ -6,6 +6,7 @@ import {
   FileJson,
   FileText,
   MapPinned,
+  Radio,
   RefreshCw,
   Ship,
   Upload,
@@ -51,6 +52,9 @@ function App() {
   const [aisGapOnly, setAisGapOnly] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [liveMode, setLiveMode] = useState(true);
+  const [liveTick, setLiveTick] = useState(0);
+  const [lastLiveRefresh, setLastLiveRefresh] = useState<string>("");
   const [message, setMessage] = useState<string>("");
   const [error, setError] = useState<string>("");
 
@@ -59,8 +63,14 @@ function App() {
   const configInputRef = useRef<HTMLInputElement>(null);
   const runIdInputRef = useRef<HTMLInputElement>(null);
 
-  async function refreshRuns(nextFilter = statusFilter, preferRunId = selectedRunId) {
-    setRefreshing(true);
+  async function refreshRuns(
+    nextFilter = statusFilter,
+    preferRunId = selectedRunId,
+    options: { quiet?: boolean } = {},
+  ) {
+    if (!options.quiet) {
+      setRefreshing(true);
+    }
     setError("");
     try {
       const [healthResponse, historyResponse] = await Promise.all([
@@ -69,6 +79,7 @@ function App() {
       ]);
       setHealth(healthResponse);
       setRuns(historyResponse.runs);
+      setLastLiveRefresh(new Date().toISOString());
       const nextRunId =
         preferRunId && historyResponse.runs.some((run) => run.run_id === preferRunId)
           ? preferRunId
@@ -83,13 +94,30 @@ function App() {
     } catch (caught) {
       setError(errorMessage(caught));
     } finally {
-      setRefreshing(false);
+      if (!options.quiet) {
+        setRefreshing(false);
+      }
     }
   }
 
   useEffect(() => {
     void refreshRuns(statusFilter, selectedRunId);
   }, [statusFilter]);
+
+  useEffect(() => {
+    if (!liveMode) {
+      return;
+    }
+
+    const interval = window.setInterval(() => {
+      setLiveTick((tick) => tick + 1);
+      void refreshRuns(statusFilter, selectedRunId, { quiet: true });
+    }, 5000);
+
+    return () => {
+      window.clearInterval(interval);
+    };
+  }, [liveMode, selectedRunId, statusFilter]);
 
   useEffect(() => {
     if (!selectedRunId) {
@@ -143,7 +171,7 @@ function App() {
         window.clearInterval(interval);
       }
     };
-  }, [selectedRunId, riskBand, minScore, runStatus?.status]);
+  }, [selectedRunId, riskBand, minScore, runStatus?.status, liveTick]);
 
   useEffect(() => {
     if (!selectedRunId || !selectedVesselId || runStatus?.status !== "completed") {
@@ -167,7 +195,7 @@ function App() {
     return () => {
       cancelled = true;
     };
-  }, [selectedRunId, selectedVesselId, runStatus?.status]);
+  }, [selectedRunId, selectedVesselId, runStatus?.status, liveTick]);
 
   const filteredVessels = useMemo(() => {
     return vessels.filter((vessel) => {
@@ -223,6 +251,16 @@ function App() {
           <span className={`status-dot ${health?.engine_available ? "ok" : "warn"}`} />
           <span>API {apiBase()}</span>
           <span>{health?.engine_available ? "Engine available" : "Engine not confirmed"}</span>
+          <button
+            className={`live-toggle ${liveMode ? "active" : ""}`}
+            type="button"
+            onClick={() => setLiveMode((enabled) => !enabled)}
+            title="Toggle live refresh"
+          >
+            <Radio aria-hidden="true" size={16} />
+            <span>{liveMode ? "Live tracking" : "Live paused"}</span>
+          </button>
+          <span>{lastLiveRefresh ? `Updated ${formatClock(lastLiveRefresh)}` : "Waiting for data"}</span>
         </div>
       </header>
 
@@ -254,6 +292,7 @@ function App() {
               <span>{uploading ? "Uploading" : "Run Analysis"}</span>
             </button>
           </form>
+          <p className="demo-note">Default sample AIS data loads automatically; uploaded CSVs create new runs.</p>
           <p className="disclaimer">Risk triage only. Outputs require analyst review and are not legal determinations.</p>
         </section>
 
@@ -568,37 +607,65 @@ function VesselDetail({ detail }: { detail: VesselDetailResponse | null }) {
 
 function MapPanel({ features, selectedVesselId }: { features: GeoJsonFeature[]; selectedVesselId: string }) {
   const mapRef = useRef<HTMLDivElement>(null);
+  const mapInstanceRef = useRef<L.Map | null>(null);
+  const dataLayerRef = useRef<L.LayerGroup | null>(null);
+  const lastFitKeyRef = useRef<string>("");
+
+  const renderableFeatures = useMemo(() => features.filter(isRenderableFeature), [features]);
+  const eventFeatures = useMemo(() => renderableFeatures.filter(isEventFeature), [renderableFeatures]);
+  const featureSignature = useMemo(() => featureSetSignature(renderableFeatures), [renderableFeatures]);
 
   useEffect(() => {
-    if (!mapRef.current) {
+    if (!mapRef.current || mapInstanceRef.current) {
       return;
     }
-    mapRef.current.innerHTML = "";
 
     const map = L.map(mapRef.current, {
       scrollWheelZoom: true,
       attributionControl: true,
     });
+    mapInstanceRef.current = map;
+    dataLayerRef.current = L.layerGroup().addTo(map);
 
     L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
       attribution: "&copy; OpenStreetMap contributors",
       maxZoom: 18,
     }).addTo(map);
 
-    const renderable = features.filter((feature) => {
-      return feature.geometry?.type === "LineString" || feature.geometry?.type === "Point";
-    });
+    map.setView([51.5, 1.4], 8);
+    setTimeout(() => map.invalidateSize(), 120);
 
-    if (renderable.length === 0) {
-      map.setView([51.5, 1.4], 8);
-      return () => {
-        map.remove();
-      };
+    return () => {
+      map.remove();
+      mapInstanceRef.current = null;
+      dataLayerRef.current = null;
+      lastFitKeyRef.current = "";
+    };
+  }, []);
+
+  useEffect(() => {
+    const map = mapInstanceRef.current;
+    const dataLayer = dataLayerRef.current;
+    if (!map || !dataLayer) {
+      return;
     }
 
-    const group = L.featureGroup().addTo(map);
+    dataLayer.clearLayers();
+
+    if (renderableFeatures.length === 0) {
+      map.setView([51.5, 1.4], 8);
+      lastFitKeyRef.current = "";
+      setTimeout(() => map.invalidateSize(), 120);
+      return;
+    }
+
+    const group = L.featureGroup().addTo(dataLayer);
+    const eventIndexById = new Map(
+      eventFeatures.map((feature, index) => [eventIdentity(feature, index), index]),
+    );
+
     L.geoJSON(
-      { type: "FeatureCollection", features: renderable } as GeoJSON.FeatureCollection,
+      { type: "FeatureCollection", features: renderableFeatures } as GeoJSON.FeatureCollection,
       {
         pointToLayer: (feature, latlng) => {
           const severity = String(feature.properties?.severity || "");
@@ -615,41 +682,65 @@ function MapPanel({ features, selectedVesselId }: { features: GeoJsonFeature[]; 
         style: (feature) => {
           const props = feature?.properties || {};
           const featureType = props.feature_type;
+          const eventIndex = eventIndexById.get(eventIdentity(feature as GeoJsonFeature, 0));
           const color = featureType === "analysis_event" ? severityColor(String(props.severity || "")) : riskColor(String(props.risk_band || ""));
           return {
             color,
-            dashArray: featureType === "analysis_event" ? "7 6" : undefined,
+            dashArray: featureType === "analysis_event" ? eventDashArray(eventIndex) : undefined,
             lineCap: "round",
             lineJoin: "round",
-            opacity: 0.95,
-            weight: featureType === "analysis_event" ? 5 : 6,
+            opacity: featureType === "analysis_event" ? 0.96 : 0.55,
+            weight: featureType === "analysis_event" ? 5 : 4,
           };
         },
         onEachFeature: (feature, layer) => {
-          const props = feature.properties || {};
-          layer.bindPopup(
-            `<strong>${escapeHtml(String(props.vessel_id || selectedVesselId || "Vessel"))}</strong><br>` +
-              `${escapeHtml(String(props.feature_type || "feature"))}<br>` +
-              `${escapeHtml(String(props.event_type || props.risk_band || ""))}`,
-          );
+          layer.bindPopup(featurePopupHtml(feature as GeoJsonFeature, selectedVesselId));
         },
       },
     ).addTo(group);
 
+    eventFeatures.forEach((feature, index) => {
+      const latLng = eventFeatureLatLng(feature);
+      if (!latLng) {
+        return;
+      }
+      const severity = severityClass(feature.properties?.severity);
+      const marker = L.marker(latLng, {
+        icon: L.divIcon({
+          className: "event-marker-icon",
+          html: `<span class="event-marker event-marker-${severity} event-marker-offset-${index % 6}">${index + 1}</span>`,
+          iconAnchor: [13, 13],
+          iconSize: [26, 26],
+        }),
+        zIndexOffset: 1000 + index,
+      });
+      marker.bindPopup(featurePopupHtml(feature, selectedVesselId, index));
+      marker.addTo(group);
+    });
+
     const bounds = group.getBounds();
-    if (bounds.isValid()) {
+    const fitKey = `${selectedVesselId}:${featureSignature}`;
+    if (bounds.isValid() && lastFitKeyRef.current !== fitKey) {
       map.fitBounds(bounds, { padding: [34, 34], maxZoom: 13 });
+      lastFitKeyRef.current = fitKey;
     }
 
     setTimeout(() => map.invalidateSize(), 120);
-    return () => {
-      map.remove();
-    };
-  }, [features, selectedVesselId]);
+  }, [featureSignature, selectedVesselId]);
 
   return (
     <div className="map-shell">
       <div ref={mapRef} className="map-panel" />
+      {eventFeatures.length > 0 ? (
+        <div className="map-event-list" aria-label="Mapped events">
+          {eventFeatures.map((feature, index) => (
+            <div className="map-event-chip" key={eventIdentity(feature, index)}>
+              <span className={`map-event-number event-marker-${severityClass(feature.properties?.severity)}`}>{index + 1}</span>
+              <span>{eventLabel(feature)}</span>
+            </div>
+          ))}
+        </div>
+      ) : null}
       {features.length === 0 ? <div className="map-empty">No map features for the selected vessel.</div> : null}
     </div>
   );
@@ -664,6 +755,111 @@ function MessageBar({ message, error }: { message: string; error: string }) {
       {error ? <AlertTriangle aria-hidden="true" size={16} /> : <Download aria-hidden="true" size={16} />}
       <span>{error || message}</span>
     </div>
+  );
+}
+
+function isRenderableFeature(feature: GeoJsonFeature): boolean {
+  return ["LineString", "Point", "MultiLineString", "MultiPoint", "Polygon", "MultiPolygon"].includes(
+    feature.geometry?.type || "",
+  );
+}
+
+function isEventFeature(feature: GeoJsonFeature): boolean {
+  return feature.properties?.feature_type === "analysis_event";
+}
+
+function featureSetSignature(features: GeoJsonFeature[]): string {
+  return JSON.stringify(
+    features.map((feature) => ({
+      geometry: feature.geometry,
+      event_id: feature.properties?.event_id || null,
+      event_type: feature.properties?.event_type || null,
+      feature_type: feature.properties?.feature_type || null,
+      severity: feature.properties?.severity || null,
+      vessel_id: feature.properties?.vessel_id || null,
+    })),
+  );
+}
+
+function eventIdentity(feature: GeoJsonFeature, fallbackIndex: number): string {
+  return String(feature.properties?.event_id || `${feature.properties?.event_type || "event"}-${fallbackIndex}`);
+}
+
+function eventLabel(feature: GeoJsonFeature): string {
+  return titleCase(String(feature.properties?.event_type || "event").replaceAll("_", " ").toLowerCase());
+}
+
+function eventDashArray(index?: number): string {
+  const patterns = ["7 6", "2 8", "11 5", "4 4", "1 7", "13 4"];
+  return patterns[(index || 0) % patterns.length];
+}
+
+function eventFeatureLatLng(feature: GeoJsonFeature): L.LatLngExpression | null {
+  const geometryType = feature.geometry?.type;
+  const coordinates = feature.geometry?.coordinates;
+
+  if (geometryType === "Point") {
+    return coordinateToLatLng(coordinates);
+  }
+
+  if (geometryType === "LineString") {
+    return lineMidpointToLatLng(coordinates);
+  }
+
+  if (geometryType === "MultiPoint" && Array.isArray(coordinates)) {
+    return coordinateToLatLng(coordinates[0]);
+  }
+
+  if (geometryType === "MultiLineString" && Array.isArray(coordinates)) {
+    return lineMidpointToLatLng(coordinates[0]);
+  }
+
+  if ((geometryType === "Polygon" || geometryType === "MultiPolygon") && Array.isArray(coordinates)) {
+    const ring = geometryType === "Polygon" ? coordinates[0] : coordinates[0]?.[0];
+    return lineMidpointToLatLng(ring);
+  }
+
+  return null;
+}
+
+function lineMidpointToLatLng(coordinates: unknown): L.LatLngExpression | null {
+  if (!Array.isArray(coordinates) || coordinates.length === 0) {
+    return null;
+  }
+
+  const first = coordinateToLatLng(coordinates[0]);
+  const last = coordinateToLatLng(coordinates[coordinates.length - 1]);
+  if (!first || !last) {
+    return first || last;
+  }
+
+  return [(first[0] + last[0]) / 2, (first[1] + last[1]) / 2];
+}
+
+function coordinateToLatLng(coordinate: unknown): [number, number] | null {
+  if (!Array.isArray(coordinate) || coordinate.length < 2) {
+    return null;
+  }
+
+  const longitude = Number(coordinate[0]);
+  const latitude = Number(coordinate[1]);
+  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
+    return null;
+  }
+
+  return [latitude, longitude];
+}
+
+function featurePopupHtml(feature: GeoJsonFeature, selectedVesselId: string, eventIndex?: number): string {
+  const props = feature.properties || {};
+  const title = eventIndex === undefined ? props.feature_type || "feature" : `Event ${eventIndex + 1}`;
+  const subtitle = props.event_type || props.risk_band || "";
+  const message = props.message ? `<br>${escapeHtml(String(props.message))}` : "";
+  return (
+    `<strong>${escapeHtml(String(props.vessel_id || selectedVesselId || "Vessel"))}</strong><br>` +
+    `${escapeHtml(String(title))}<br>` +
+    `${escapeHtml(String(subtitle))}` +
+    message
   );
 }
 
@@ -724,6 +920,14 @@ function formatDate(value?: string | null) {
     return value;
   }
   return date.toLocaleString();
+}
+
+function formatClock(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return value;
+  }
+  return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 }
 
 function formatKm(value?: number) {

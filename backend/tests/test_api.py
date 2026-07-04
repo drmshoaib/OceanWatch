@@ -52,6 +52,7 @@ def make_client(tmp_path, runner=None):
         engine_executable=None,
         default_config_path=REPO_ROOT / "configs" / "default_config.json",
         database_url=f"sqlite:///{(tmp_path / 'test.sqlite').as_posix()}",
+        demo_run_enabled=False,
     )
     active_runner = runner or FakeRunner(REPO_ROOT)
     store = RunStore(settings.data_dir)
@@ -95,6 +96,35 @@ def test_local_dashboard_origin_is_allowed_by_cors(tmp_path):
 
     assert response.status_code == 200
     assert response.headers["access-control-allow-origin"] == "http://127.0.0.1:5173"
+
+
+def test_demo_run_is_seeded_from_checked_in_sample_data(tmp_path):
+    settings = BackendSettings(
+        repo_root=REPO_ROOT,
+        data_dir=tmp_path / "runs",
+        engine_executable=None,
+        default_config_path=REPO_ROOT / "configs" / "default_config.json",
+        database_url=f"sqlite:///{(tmp_path / 'test.sqlite').as_posix()}",
+        demo_run_enabled=True,
+        demo_run_id="demo-sample-run",
+        demo_ais_path=REPO_ROOT / "data" / "sample" / "sample_ais.csv",
+        demo_protected_areas_path=REPO_ROOT / "data" / "sample" / "protected_areas.geojson",
+    )
+    runner = FakeRunner(REPO_ROOT)
+    store = RunStore(settings.data_dir)
+    app = create_app(settings=settings, store=store, runner=runner)
+
+    with TestClient(app) as client:
+        response = client.get("/analysis-runs")
+
+    assert response.status_code == 200
+    response_json = response.json()
+    assert response_json["total_count"] == 1
+    assert response_json["runs"][0]["run_id"] == "demo-sample-run"
+    assert response_json["runs"][0]["status"] == "completed"
+    assert runner.requests[0].run_id == "demo-sample-run"
+    assert runner.requests[0].ais_path.name == "ais.csv"
+    assert store.output_paths("demo-sample-run")["json"].exists()
 
 
 def test_analysis_run_upload_status_vessels_detail_and_report(tmp_path):

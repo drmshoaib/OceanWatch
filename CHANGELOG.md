@@ -14,6 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Run-history API for dashboard workflows and Alembic initial migration scaffolding.
 - React analyst dashboard for upload, run history, status review, vessel filtering, vessel detail, report downloads, and Leaflet map inspection.
 - Backend CORS configuration for the local dashboard and frontend build coverage in CI.
+- Default demo-run seeding from checked-in sample AIS data and dashboard live-refresh tracking mode.
 - GitHub Actions CI workflow for Windows and Ubuntu CMake builds.
 - Contributor guide for local setup, testing expectations, and documentation standards.
 - MIT license.

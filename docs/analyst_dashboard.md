@@ -8,12 +8,14 @@ The dashboard is an MVP interface for local review. It preserves the project fra
 
 Implemented:
 
+- Seed a default demo analysis run from the checked-in sample AIS CSV on backend startup.
 - Upload an AIS CSV file with optional protected-area and config files.
 - Review persisted analysis runs from `GET /analysis-runs`.
 - Filter run history by status.
 - Inspect run status, summary counts, warnings, and report links.
 - Filter vessel rankings by risk band, minimum score, protected-area activity, and AIS gaps.
 - Inspect vessel explanations, event evidence, and GeoJSON map features.
+- Track updates through live dashboard refresh over the backend API.
 - Download generated CSV, Markdown, JSON, and GeoJSON reports.
 
 Not implemented yet:
@@ -22,7 +24,7 @@ Not implemented yet:
 - Production deployment packaging.
 - Saved analyst notes, adjudication state, or case-management workflow.
 - Protected-area polygon overlay layers on the dashboard map.
-- Live AIS streaming or automatic refresh across all runs.
+- External live AIS feed ingestion.
 
 ## Local Setup
 
@@ -60,6 +62,34 @@ The backend allows the local Vite origins by default. Additional CORS origins ca
 ```powershell
 $env:OCEANWATCHAI_CORS_ORIGINS = "http://127.0.0.1:5173,http://localhost:5173"
 ```
+
+## Default Demo Run
+
+On startup, the backend creates `demo-sample-run` from:
+
+- `data/sample/sample_ais.csv`
+- `data/sample/protected_areas.geojson`
+- `configs/default_config.json`
+
+The run is persisted like any uploaded analysis run, so the dashboard has output immediately on first load. Users can still upload their own AIS CSV to create additional runs.
+
+To disable the default demo seed:
+
+```powershell
+$env:OCEANWATCHAI_DEMO_RUN_ENABLED = "false"
+```
+
+To point the demo at a different local CSV:
+
+```powershell
+$env:OCEANWATCHAI_DEMO_AIS = "C:\path\to\demo.csv"
+```
+
+## Live Tracking
+
+The dashboard's live mode polls the backend every few seconds and refreshes run history, selected run status, vessel ranking, vessel detail, and map features. This supports local live tracking of backend state as runs are created or completed.
+
+External real-time AIS streaming is not included yet. That needs a licensed AIS feed or another provider-backed ingestion service.
 
 ## Build
 

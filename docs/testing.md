@@ -100,6 +100,7 @@ The backend tests cover:
 - run-history ordering/filtering for dashboard use
 - Alembic initial migration smoke coverage
 - local dashboard CORS origin coverage
+- default demo-run seeding from checked-in sample data
 
 ## Frontend Build Check
 

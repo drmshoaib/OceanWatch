@@ -62,9 +62,9 @@ Alembic migration scaffolding is available for the initial backend schema. Postg
 
 ## Analyst Dashboard Status
 
-A React and TypeScript analyst dashboard is available under `frontend/`. It connects to the FastAPI backend, checks backend health, uploads AIS/protected-area/config files, lists persisted analysis runs, filters vessel rankings, opens vessel detail, displays GeoJSON tracks/events on a Leaflet map, and links to generated CSV, Markdown, JSON, and GeoJSON reports.
+A React and TypeScript analyst dashboard is available under `frontend/`. It connects to the FastAPI backend, checks backend health, shows a default sample-data analysis run on first startup, uploads AIS/protected-area/config files, lists persisted analysis runs, filters vessel rankings, opens vessel detail, displays GeoJSON tracks/events on a Leaflet map, and links to generated CSV, Markdown, JSON, and GeoJSON reports.
 
-The dashboard is a local MVP interface. Authentication, multi-user workflow, saved analyst notes, production deployment, and protected-area polygon overlays remain future work.
+The dashboard is a local MVP interface. It has live-refresh tracking over the backend API, but external live AIS feed ingestion still requires a data provider and remains future work. Authentication, multi-user workflow, saved analyst notes, production deployment, and protected-area polygon overlays remain future work.
 
 ## Visual Overview
 

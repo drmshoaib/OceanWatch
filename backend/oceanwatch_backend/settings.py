@@ -15,6 +15,10 @@ class BackendSettings:
     engine_executable: Path | None = None
     default_config_path: Path = REPO_ROOT / "configs" / "default_config.json"
     database_url: str = f"sqlite:///{(REPO_ROOT / 'backend_data' / 'oceanwatch.sqlite').as_posix()}"
+    demo_run_enabled: bool = True
+    demo_run_id: str = "demo-sample-run"
+    demo_ais_path: Path = REPO_ROOT / "data" / "sample" / "sample_ais.csv"
+    demo_protected_areas_path: Path | None = REPO_ROOT / "data" / "sample" / "protected_areas.geojson"
     cors_origins: tuple[str, ...] = (
         "http://127.0.0.1:5173",
         "http://localhost:5173",
@@ -52,11 +56,37 @@ class BackendSettings:
             else cls().cors_origins
         )
 
+        demo_run_enabled = _env_bool("OCEANWATCHAI_DEMO_RUN_ENABLED", default=True)
+        demo_run_id = os.environ.get("OCEANWATCHAI_DEMO_RUN_ID", cls().demo_run_id)
+        demo_ais_path = Path(
+            os.environ.get(
+                "OCEANWATCHAI_DEMO_AIS",
+                repo_root / "data" / "sample" / "sample_ais.csv",
+            )
+        ).resolve()
+        demo_protected_areas_value = os.environ.get("OCEANWATCHAI_DEMO_PROTECTED_AREAS")
+        demo_protected_areas_path = (
+            Path(demo_protected_areas_value).resolve()
+            if demo_protected_areas_value
+            else repo_root / "data" / "sample" / "protected_areas.geojson"
+        )
+
         return cls(
             repo_root=repo_root,
             data_dir=data_dir,
             engine_executable=engine_executable,
             default_config_path=default_config_path,
             database_url=database_url,
+            demo_run_enabled=demo_run_enabled,
+            demo_run_id=demo_run_id,
+            demo_ais_path=demo_ais_path,
+            demo_protected_areas_path=demo_protected_areas_path,
             cors_origins=cors_origins,
         )
+
+
+def _env_bool(name: str, *, default: bool) -> bool:
+    value = os.environ.get(name)
+    if value is None:
+        return default
+    return value.strip().lower() not in {"0", "false", "no", "off"}

@@ -66,6 +66,19 @@ To override the database URL:
 $env:OCEANWATCHAI_DATABASE_URL = "sqlite:///C:/path/to/backend_data/oceanwatch.sqlite"
 ```
 
+By default, the backend seeds a completed demo run from the checked-in sample AIS data when the app starts. Disable it with:
+
+```powershell
+$env:OCEANWATCHAI_DEMO_RUN_ENABLED = "false"
+```
+
+The default demo run ID is `demo-sample-run`. Override it or the demo CSV path with:
+
+```powershell
+$env:OCEANWATCHAI_DEMO_RUN_ID = "local-demo"
+$env:OCEANWATCHAI_DEMO_AIS = "C:\path\to\sample.csv"
+```
+
 To override allowed browser origins for the dashboard:
 
 ```powershell
