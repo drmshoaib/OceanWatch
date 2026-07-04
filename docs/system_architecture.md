@@ -1,6 +1,6 @@
 # System Architecture
 
-OceanWatchAI is a C++20 CLI analysis engine built from small, testable modules. Phase 1 and Phase 2 hardening keep ingestion, validation, feature extraction, scoring, protected-area proximity, metadata, and report writing separated so the engine can be called from scripts now and from a backend/API later.
+OceanWatchAI is built around a C++20 CLI analysis engine composed of small, testable modules. The backend and dashboard call into this engine rather than reimplementing analysis logic, keeping ingestion, validation, feature extraction, scoring, protected-area proximity, metadata, and report writing separated from API and UI concerns.
 
 ## Current Pipeline
 
@@ -50,7 +50,7 @@ Captures run ID, generated timestamp, software version, command-line arguments, 
 
 `ReportWriter`, `JsonReportWriter`, and `GeoJsonWriter`
 
-Write CSV, Markdown, structured JSON, and GeoJSON vessel-track outputs. JSON is intended for backend/API and dashboard integration. GeoJSON is intended for map visualisation.
+Write CSV, Markdown, structured JSON, and GeoJSON vessel-track outputs. JSON feeds backend/API and dashboard workflows. GeoJSON is intended for map visualisation.
 
 `StatisticalAnomalyDetector`
 
@@ -58,7 +58,7 @@ Provides z-score and median absolute deviation helpers for fleet-baseline anomal
 
 ## CLI Boundary
 
-The current integration boundary is the CLI executable. A future FastAPI or job-processing backend can call the CLI with explicit paths for AIS input, config, protected areas, and desired outputs. This keeps Phase 1 deployable without committing to a server framework.
+The stable engine integration boundary is the CLI executable. The FastAPI backend calls the CLI with explicit paths for AIS input, config, protected areas, and desired outputs. This keeps the analysis core usable from scripts, jobs, tests, and the dashboard-facing API.
 
 ## Data Contracts
 
@@ -84,4 +84,4 @@ Protected-area GeoJSON input must be a FeatureCollection with Polygon or MultiPo
 - Reference-data and config errors are fatal.
 - Protected-area polygon analysis uses lightweight geometry, not legal-grade geospatial processing.
 - Output GeoJSON emits vessel tracks and protected-area summary properties, not protected-area polygon layers.
-- No backend API, frontend dashboard, live AIS streaming, or production ML anomaly model is included.
+- No live AIS streaming, production GIS boundary engine, or production ML anomaly model is included.

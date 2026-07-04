@@ -12,6 +12,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Backend service documentation and tests covering API hardening, checked-in sample output fixtures, and optional real-engine smoke execution.
 - SQLAlchemy persistence foundation for analysis runs, uploaded files, generated reports, vessels, events, warnings, and GeoJSON map features.
 - Run-history API for dashboard workflows and Alembic initial migration scaffolding.
+- React analyst dashboard for upload, run history, status review, vessel filtering, vessel detail, report downloads, and Leaflet map inspection.
+- Backend CORS configuration for the local dashboard and frontend build coverage in CI.
 - GitHub Actions CI workflow for Windows and Ubuntu CMake builds.
 - Contributor guide for local setup, testing expectations, and documentation standards.
 - MIT license.

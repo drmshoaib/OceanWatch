@@ -120,4 +120,4 @@ Output GeoJSON still emits vessel-track LineString features and protected-area s
 - Improve time estimates with segment-polygon intersection.
 - Add antimeridian-aware geometry handling if global datasets require it.
 - Evaluate a production GIS dependency only if legal-grade geospatial accuracy becomes a requirement.
-- Integrate the CLI engine into a backend/API and dashboard workflow.
+- Add protected-area polygon layers to backend/API and dashboard map workflows.
