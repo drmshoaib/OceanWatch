@@ -1,0 +1,9 @@
+vessel_id,timestamp,latitude,longitude,speed_knots,course_deg,mmsi,imo,vessel_name,vessel_type,flag_state,heading,destination,navigational_status
+FV-OCEAN-001,2026-06-16T05:00:00Z,51.5120,1.4220,8.4,145.0,235100001,IMO1000001,Estuary Watch,Cargo,GBR,145,London,Under way using engine
+FV-OCEAN-001,2026-06-16T05:05:00Z,51.5065,1.4382,8.1,147.5,235100001,IMO1000001,Estuary Watch,Cargo,GBR,148,London,Under way using engine
+FV-OCEAN-001,2026-06-16T05:10:00Z,51.5009,1.4541,7.9,149.2,235100001,IMO1000001,Estuary Watch,Cargo,GBR,149,London,Under way using engine
+FV-OCEAN-002,2026-06-16T05:00:00Z,51.6200,1.3840,2.1,92.5,235100002,IMO1000002,Northern Trawl,Trawler,NLD,92,North Sea Fishing Ground,Engaged in fishing
+FV-OCEAN-002,2026-06-16T05:05:00Z,51.6211,1.3895,1.8,96.0,235100002,IMO1000002,Northern Trawl,Trawler,NLD,96,North Sea Fishing Ground,Engaged in fishing
+FV-OCEAN-002,2026-06-16T05:10:00Z,51.6220,1.3948,1.6,101.4,235100002,IMO1000002,Northern Trawl,Trawler,NLD,101,North Sea Fishing Ground,Engaged in fishing
+FV-OCEAN-003,2026-06-16T05:00:00Z,51.4700,1.5100,12.2,211.8,235100003,IMO1000003,Channel Runner,Tanker,NOR,212,Rotterdam,Under way using engine
+FV-OCEAN-003,2026-06-16T05:05:00Z,51.4562,1.4984,12.7,214.1,235100003,IMO1000003,Channel Runner,Tanker,NOR,214,Rotterdam,Under way using engine

@@ -35,6 +35,7 @@ This project is intentionally scoped to AIS trajectory data. It does not process
 - Stable CLI flags for backend/API orchestration
 - FastAPI backend foundation for upload, run status, vessel rankings, vessel detail, and report download
 - React analyst dashboard for upload, run history, filtering, vessel detail, report download, and map review
+- Docker Compose demo stack with frontend, backend, PostgreSQL, compiled C++ engine, and packaged demo data
 - Catch2 unit tests covering parser, geospatial, feature, risk, anomaly, protected-area, and report logic
 
 ## MVP Engine Status
@@ -71,11 +72,15 @@ The dashboard is a local MVP interface. It has live-refresh tracking over the ba
 
 ## Phase 8 Status
 
-Phase 8 richer AIS schema support is underway. The engine accepts optional AIS metadata columns while preserving the minimal CSV schema, JSON/GeoJSON reports carry vessel identity fields, event output uses the stable Phase 8 event vocabulary, and the dashboard can filter vessels by type when that metadata is present.
+Phase 8 richer AIS schema support is complete. The engine accepts optional AIS metadata columns while preserving the minimal CSV schema, JSON/GeoJSON reports carry vessel identity fields, event output uses the stable Phase 8 event vocabulary, and the dashboard can filter vessels by type when that metadata is present.
 
 ## Phase 9 Status
 
-Phase 9 auditability and reports are underway. Run metadata now records the deterministic model version, AIS/protected-area/config hashes, full row-processing counts, and a reproducibility command. Markdown reports expose the same provenance block, include analyst-notes space, and keep the limitations section visible for review.
+Phase 9 auditability and reports are complete. Run metadata now records the deterministic model version, AIS/protected-area/config hashes, full row-processing counts, and a reproducibility command. Markdown reports expose the same provenance block, include analyst-notes space, and keep the limitations section visible for review.
+
+## Phase 10 Status
+
+Phase 10 deployment and demo packaging is complete for a local MVP demo. The repository includes backend and frontend Dockerfiles, a Docker Compose stack with PostgreSQL, packaged synthetic demo data, and a step-by-step demo script. Cloud deployment remains deferred until the local Docker workflow has been exercised.
 
 ## Visual Overview
 
@@ -310,6 +315,8 @@ C++ is a good fit for this prototype because maritime trajectory analysis can be
 - [Phase 3 event evidence](docs/phase_3_event_evidence.md)
 - [Phase 8 richer AIS and events](docs/phase_8_richer_ais_events.md)
 - [Phase 9 auditability and reports](docs/phase_9_auditability_reports.md)
+- [Phase 10 deployment demo](docs/phase_10_deployment_demo.md)
+- [MVP demo script](demo_script.md)
 - [MVP Phase 1-7 audit](docs/mvp_phase_1_7_audit.md)
 - [Backend service](docs/backend_service.md)
 - [Backend persistence](docs/backend_persistence.md)
@@ -326,6 +333,38 @@ C++ is a good fit for this prototype because maritime trajectory analysis can be
 - [Future work](docs/future_work.md)
 - [Contributing](CONTRIBUTING.md)
 - [Changelog](CHANGELOG.md)
+
+## Docker MVP Demo
+
+The fastest way to review the full MVP is the packaged Docker stack:
+
+```powershell
+docker compose up --build
+```
+
+Open:
+
+- Dashboard: http://127.0.0.1:5173/
+- Backend health: http://127.0.0.1:8000/health
+
+On startup, the backend seeds a default run from:
+
+- `demo_data/sample_ais.csv`
+- `demo_data/protected_areas.geojson`
+
+The dashboard should show a completed `demo-sample-run` immediately. You can then upload the same files, or your own AIS CSV and protected-area file, to create a fresh analysis run. Use the report links in the dashboard to export CSV, Markdown, JSON, and GeoJSON outputs.
+
+To run the packaged C++ engine as a one-shot report generator:
+
+```powershell
+docker compose --profile tools run --rm runner
+```
+
+Stop the stack:
+
+```powershell
+docker compose down
+```
 
 ## Build
 
@@ -467,8 +506,11 @@ tests/           Catch2 unit tests
 data/sample/     Small AIS and protected-area CSV/GeoJSON fixtures
 docs/            Architecture and methods documentation
 configs/         Runtime analysis configuration defaults
+demo_data/       Synthetic AIS and protected-area inputs for the Docker demo
 backend/         FastAPI backend wrapper around the C++ engine
 frontend/        React analyst dashboard for the backend API
+Dockerfile.*     Backend/engine and frontend container builds
+docker-compose.yml Local MVP demo stack
 ```
 
 ## Limitations
@@ -481,11 +523,11 @@ frontend/        React analyst dashboard for the backend API
 - Event evidence is deterministic and rule-based, not ML anomaly detection.
 - CSV output remains aggregate-only and does not include event-level rows.
 - OceanWatchAI does not provide legal or regulatory interpretation of protected-area activity.
-- Live AIS streaming is not implemented.
+- External live AIS streaming is not implemented; the dashboard live-refreshes backend run state only.
 - The backend currently uses local filesystem report files plus SQLAlchemy persistence; PostgreSQL/PostGIS hardening is not implemented yet.
 - The backend currently uses FastAPI background tasks, not a durable production queue.
 - The backend persistence layer stores GeoJSON map features but does not perform PostGIS spatial queries yet.
-- The dashboard is a local MVP interface without authentication, analyst notes, or production deployment packaging.
+- The dashboard is a local MVP interface without authentication, analyst notes, or production cloud deployment.
 - The route anomaly component is a lightweight statistical/proxy signal, not a trained behavioural model.
 - The CLI currently uses the default route-anomaly proxy; z-score/MAD anomaly scoring is available as a library module.
 - The system does not use satellite imagery, radar, weather, ownership records, licensing records, or catch documentation.

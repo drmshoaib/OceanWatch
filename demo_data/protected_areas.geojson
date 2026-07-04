@@ -1,0 +1,56 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Thames Estuary Polygon Reserve",
+        "jurisdiction": "Demo coastal authority",
+        "type": "marine_protected_area"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [1.4000, 51.4900],
+            [1.4700, 51.4900],
+            [1.4700, 51.5400],
+            [1.4000, 51.5400],
+            [1.4000, 51.4900]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "North Sea MultiPolygon Reserve",
+        "jurisdiction": "Demo maritime NGO",
+        "type": "seasonal_closure"
+      },
+      "geometry": {
+        "type": "MultiPolygon",
+        "coordinates": [
+          [
+            [
+              [1.3600, 51.6000],
+              [1.4200, 51.6000],
+              [1.4200, 51.6400],
+              [1.3600, 51.6400],
+              [1.3600, 51.6000]
+            ]
+          ],
+          [
+            [
+              [1.4800, 51.4400],
+              [1.5400, 51.4400],
+              [1.5400, 51.4900],
+              [1.4800, 51.4900],
+              [1.4800, 51.4400]
+            ]
+          ]
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,79 @@
+services:
+  database:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: oceanwatch
+      POSTGRES_USER: oceanwatch
+      POSTGRES_PASSWORD: oceanwatch
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U oceanwatch -d oceanwatch"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    volumes:
+      - oceanwatch-postgres:/var/lib/postgresql/data
+
+  backend:
+    image: oceanwatchai-backend:local
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    environment:
+      OCEANWATCHAI_DATABASE_URL: postgresql+psycopg://oceanwatch:oceanwatch@database:5432/oceanwatch
+      OCEANWATCHAI_BACKEND_DATA_DIR: /data/backend_data
+      OCEANWATCHAI_ENGINE_EXE: /app/bin/OceanWatchAI
+      OCEANWATCHAI_REPO_ROOT: /app
+      OCEANWATCHAI_DEMO_AIS: /app/demo_data/sample_ais.csv
+      OCEANWATCHAI_DEMO_PROTECTED_AREAS: /app/demo_data/protected_areas.geojson
+      OCEANWATCHAI_CORS_ORIGINS: http://127.0.0.1:5173,http://localhost:5173
+    depends_on:
+      database:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+    volumes:
+      - oceanwatch-backend-data:/data/backend_data
+
+  frontend:
+    image: oceanwatchai-frontend:local
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+      args:
+        VITE_OCEANWATCH_API_BASE: http://127.0.0.1:8000
+    depends_on:
+      - backend
+    ports:
+      - "5173:80"
+
+  runner:
+    image: oceanwatchai-backend:local
+    profiles:
+      - tools
+    depends_on:
+      - backend
+    command:
+      - /app/bin/OceanWatchAI
+      - --ais
+      - /app/demo_data/sample_ais.csv
+      - --protected-areas
+      - /app/demo_data/protected_areas.geojson
+      - --config
+      - /app/configs/default_config.json
+      - --run-id
+      - docker-runner-demo
+      - --csv-output
+      - /data/runner_reports/risk_report.csv
+      - --markdown-output
+      - /data/runner_reports/risk_report.md
+      - --json-output
+      - /data/runner_reports/risk_report.json
+      - --geojson-output
+      - /data/runner_reports/tracks.geojson
+    volumes:
+      - oceanwatch-runner-reports:/data/runner_reports
+
+volumes:
+  oceanwatch-postgres:
+  oceanwatch-backend-data:
+  oceanwatch-runner-reports:
