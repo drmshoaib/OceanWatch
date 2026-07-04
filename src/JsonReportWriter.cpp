@@ -211,6 +211,40 @@ void ensure_parent_directory(const std::filesystem::path& output_path)
     return nlohmann::json(track->points().back().timestamp);
 }
 
+template <typename Accessor>
+[[nodiscard]] nlohmann::json first_optional_string_json(const VesselTrack* track, Accessor accessor)
+{
+    if (track == nullptr) {
+        return nullptr;
+    }
+
+    for (const auto& point : track->points()) {
+        const auto& value = accessor(point);
+        if (value && !value->empty()) {
+            return nlohmann::json(*value);
+        }
+    }
+
+    return nullptr;
+}
+
+template <typename Accessor>
+[[nodiscard]] nlohmann::json first_optional_double_json(const VesselTrack* track, Accessor accessor)
+{
+    if (track == nullptr) {
+        return nullptr;
+    }
+
+    for (const auto& point : track->points()) {
+        const auto& value = accessor(point);
+        if (value) {
+            return nlohmann::json(*value);
+        }
+    }
+
+    return nullptr;
+}
+
 [[nodiscard]] nlohmann::json risk_components_json(const RiskComponentScores& scores)
 {
     return nlohmann::json{
@@ -254,6 +288,31 @@ void ensure_parent_directory(const std::filesystem::path& output_path)
 
     nlohmann::json vessel{
         {"vessel_id", report.features.vessel_id},
+        {"mmsi", first_optional_string_json(track, [](const AISPoint& point) -> const std::optional<std::string>& {
+             return point.mmsi;
+         })},
+        {"imo", first_optional_string_json(track, [](const AISPoint& point) -> const std::optional<std::string>& {
+             return point.imo;
+         })},
+        {"vessel_name", first_optional_string_json(track, [](const AISPoint& point) -> const std::optional<std::string>& {
+             return point.vessel_name;
+         })},
+        {"vessel_type", first_optional_string_json(track, [](const AISPoint& point) -> const std::optional<std::string>& {
+             return point.vessel_type;
+         })},
+        {"flag_state", first_optional_string_json(track, [](const AISPoint& point) -> const std::optional<std::string>& {
+             return point.flag_state;
+         })},
+        {"heading_deg", first_optional_double_json(track, [](const AISPoint& point) -> const std::optional<double>& {
+             return point.heading_deg;
+         })},
+        {"destination", first_optional_string_json(track, [](const AISPoint& point) -> const std::optional<std::string>& {
+             return point.destination;
+         })},
+        {"navigational_status",
+         first_optional_string_json(track, [](const AISPoint& point) -> const std::optional<std::string>& {
+             return point.navigational_status;
+         })},
         {"point_count", track_point_count_json(track)},
         {"start_time", track_start_time_json(track)},
         {"end_time", track_end_time_json(track)},

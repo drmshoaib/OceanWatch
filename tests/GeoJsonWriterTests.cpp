@@ -32,6 +32,11 @@ oceanwatchai::VesselTrack make_track()
         .longitude = 1.4220,
         .speed_knots = 8.4,
         .course_deg = 145.0,
+        .mmsi = std::string{"235123456"},
+        .vessel_name = std::string{"Ocean Watch"},
+        .vessel_type = std::string{"Cargo"},
+        .flag_state = std::string{"GBR"},
+        .heading_deg = 142.0,
     });
     track.add_point(oceanwatchai::AISPoint{
         .vessel_id = "FV-GEOJSON-001",
@@ -174,6 +179,11 @@ TEST_CASE("GeoJSON writer creates vessel track FeatureCollection")
     CHECK(feature["type"] == "Feature");
     CHECK(feature["properties"]["feature_type"] == "vessel_track");
     CHECK(feature["properties"]["vessel_id"] == "FV-GEOJSON-001");
+    CHECK(feature["properties"]["mmsi"] == "235123456");
+    CHECK(feature["properties"]["vessel_name"] == "Ocean Watch");
+    CHECK(feature["properties"]["vessel_type"] == "Cargo");
+    CHECK(feature["properties"]["flag_state"] == "GBR");
+    CHECK(feature["properties"]["heading_deg"].get<double>() == Catch::Approx(142.0));
     CHECK(feature["properties"]["risk_score"].get<double>() == Catch::Approx(76.0));
     CHECK(feature["properties"]["risk_band"] == "Critical");
     CHECK(feature["properties"]["protected_area_total_time_inside_hours"].get<double>() == Catch::Approx(1.5));

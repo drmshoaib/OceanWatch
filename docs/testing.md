@@ -12,7 +12,7 @@ The React analyst dashboard has a separate frontend build check under `frontend/
 
 The Catch2 test executable validates the reusable engine code directly:
 
-- `CsvLoaderTests`: valid AIS loading, structured warnings, malformed rows, missing fields, invalid coordinates, timestamp ordering, and multiple vessels.
+- `CsvLoaderTests`: valid AIS loading, optional enriched AIS metadata columns, legacy minimal schema compatibility, structured warnings, malformed rows, missing fields, invalid coordinates, timestamp ordering, and multiple vessels.
 - `GeospatialUtilsTests`: Haversine distance, coordinate validation, timestamp differences, speed consistency, acceleration, and turning angles.
 - `FeatureExtractorTests`: distance, duration, low-speed fraction, turning fraction, AIS gap metrics, formulas, and invalid/unsorted tracks.
 - `RiskScoringEngineTests`: deterministic component scoring, configurable weights, risk bands, explanations, and invalid feature validation.
@@ -20,7 +20,7 @@ The Catch2 test executable validates the reusable engine code directly:
 - `RunMetadataTests`: generated/provided run IDs, UTC timestamp shape, software version, config hash, and metadata counters.
 - `ProtectedAreaProximityTests`: protected-area CSV loading, polygon-aware inside/near detection, timing summaries, geometry-type propagation, and invalid configuration.
 - `ProtectedAreaGeoJsonLoaderTests` and `PolygonGeometryTests`: GeoJSON Polygon/MultiPolygon loading, coordinate conversion, ring validation, holes, point-in-polygon checks, and approximate boundary distance.
-- `ReportWriterTests`, `JsonReportWriterTests`, and `GeoJsonWriterTests`: CSV/Markdown output, JSON schema, GeoJSON FeatureCollection output, directory creation, and writer error handling.
+- `ReportWriterTests`, `JsonReportWriterTests`, and `GeoJsonWriterTests`: CSV/Markdown output, JSON schema, enriched vessel metadata, GeoJSON FeatureCollection output, directory creation, and writer error handling.
 - `AnalysisEventTests` and `EventDetectorTests`: deterministic event IDs, AIS gaps, low-speed clusters, high-turning clusters, protected-area evidence events, severity assignment, and optional event context.
 - `StatisticalAnomalyDetectorTests`: z-score detection, robust median absolute deviation, leave-one-out fleet scoring, and route-anomaly integration.
 
@@ -35,6 +35,7 @@ CTest script tests run the built executable and verify user-facing behaviour:
 - CSV and GeoJSON protected-area inputs through `--protected-areas`
 - protected-area geometry-type output in JSON, Markdown, and vessel-track GeoJSON
 - event evidence in JSON, GeoJSON, and Markdown outputs
+- enriched AIS identity metadata in JSON output
 - stable CLI flags, `--version`, `--help`, and legacy aliases
 
 `cli_protected_areas` is the Phase 2 protected-area integration test. It verifies that CSV circle inputs still work, GeoJSON Polygon/MultiPolygon inputs work through the same CLI flag, malformed protected-area reference data fails clearly, and protected-area geometry types appear in generated outputs.

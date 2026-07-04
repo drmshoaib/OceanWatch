@@ -14,7 +14,7 @@ Implemented:
 - Review persisted analysis runs from `GET /analysis-runs`.
 - Filter run history by status.
 - Inspect run status, profile, config hash, summary counts, warnings, and report links.
-- Filter vessel rankings by risk band, minimum score, protected-area activity, and AIS gaps.
+- Filter vessel rankings by risk band, minimum score, vessel type, protected-area activity, and AIS gaps.
 - Inspect vessel explanations, event evidence, and GeoJSON map features.
 - Track updates through live dashboard refresh over the backend API.
 - Download generated CSV, Markdown, JSON, and GeoJSON reports.

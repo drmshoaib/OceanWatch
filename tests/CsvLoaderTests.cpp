@@ -44,6 +44,55 @@ TEST_CASE("AIS CSV loader groups valid rows into vessel tracks")
     CHECK(first_point.course_deg == Catch::Approx(145.0));
 }
 
+TEST_CASE("AIS CSV loader supports optional enriched AIS metadata columns")
+{
+    auto input = make_stream(
+        "vessel_id,timestamp,latitude,longitude,speed_knots,course_deg,mmsi,imo,vessel_name,vessel_type,flag_state,heading,destination,navigational_status\n"
+        "FV-OCEAN-001,2026-06-16T05:00:00Z,51.5120,1.4220,8.4,145.0,235123456,IMO9876543,Ocean Watch,Cargo,GBR,142,London,Under way using engine\n"
+        "FV-OCEAN-001,2026-06-16T05:05:00Z,51.5065,1.4382,8.1,147.5,235123456,IMO9876543,Ocean Watch,Cargo,GBR,143,London,Under way using engine\n");
+
+    const auto result = oceanwatchai::load_ais_csv(input);
+
+    REQUIRE(result.warnings.empty());
+    const auto* track = result.find_track("FV-OCEAN-001");
+    REQUIRE(track != nullptr);
+    REQUIRE(track->size() == 2);
+
+    const auto& point = track->points().front();
+    REQUIRE(point.mmsi);
+    CHECK(*point.mmsi == "235123456");
+    REQUIRE(point.imo);
+    CHECK(*point.imo == "IMO9876543");
+    REQUIRE(point.vessel_name);
+    CHECK(*point.vessel_name == "Ocean Watch");
+    REQUIRE(point.vessel_type);
+    CHECK(*point.vessel_type == "Cargo");
+    REQUIRE(point.flag_state);
+    CHECK(*point.flag_state == "GBR");
+    REQUIRE(point.heading_deg);
+    CHECK(*point.heading_deg == Catch::Approx(142.0));
+    REQUIRE(point.destination);
+    CHECK(*point.destination == "London");
+    REQUIRE(point.navigational_status);
+    CHECK(*point.navigational_status == "Under way using engine");
+}
+
+TEST_CASE("AIS CSV loader keeps the minimal legacy schema valid")
+{
+    auto input = make_stream(
+        "vessel_id,timestamp,latitude,longitude,speed_knots,course_deg\n"
+        "FV-LEGACY-001,2026-06-16T05:00:00Z,51.5120,1.4220,8.4,145.0\n");
+
+    const auto result = oceanwatchai::load_ais_csv(input);
+
+    REQUIRE(result.warnings.empty());
+    const auto* track = result.find_track("FV-LEGACY-001");
+    REQUIRE(track != nullptr);
+    REQUIRE(track->size() == 1);
+    CHECK_FALSE(track->points().front().vessel_type);
+    CHECK_FALSE(track->points().front().heading_deg);
+}
+
 TEST_CASE("AIS CSV loader skips malformed rows and returns warnings")
 {
     auto input = make_stream(

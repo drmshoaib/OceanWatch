@@ -61,10 +61,10 @@ file(MAKE_DIRECTORY "${TEST_WORK_DIR}")
 
 set(ais_path "${TEST_WORK_DIR}/json_test_ais.csv")
 file(WRITE "${ais_path}"
-"vessel_id,timestamp,latitude,longitude,speed_knots,course_deg\n"
-"FV-JSON-CLI-001,2026-06-16T00:00:00Z,0.0,0.0,2.0,0.0\n"
-"FV-JSON-CLI-001,2026-06-16T01:00:00Z,0.0,0.0,2.0,90.0\n"
-"FV-JSON-CLI-001,2026-06-16T04:00:00Z,0.0,0.0,10.0,180.0\n"
+"vessel_id,timestamp,latitude,longitude,speed_knots,course_deg,mmsi,imo,vessel_name,vessel_type,flag_state,heading,destination,navigational_status\n"
+"FV-JSON-CLI-001,2026-06-16T00:00:00Z,0.0,0.0,2.0,0.0,235123456,IMO9876543,Ocean Watch,Cargo,GBR,0,London,Under way using engine\n"
+"FV-JSON-CLI-001,2026-06-16T01:00:00Z,0.0,0.0,2.0,90.0,235123456,IMO9876543,Ocean Watch,Cargo,GBR,90,London,Under way using engine\n"
+"FV-JSON-CLI-001,2026-06-16T04:00:00Z,0.0,0.0,10.0,180.0,235123456,IMO9876543,Ocean Watch,Cargo,GBR,180,London,Under way using engine\n"
 )
 
 set(config_path "${TEST_WORK_DIR}/json_config.json")
@@ -122,6 +122,21 @@ if(risk_band STREQUAL "")
     message(FATAL_ERROR "JSON vessel risk_band was empty")
 endif()
 
+string(JSON vessel_name GET "${json_report}" vessels 0 vessel_name)
+if(NOT vessel_name STREQUAL "Ocean Watch")
+    message(FATAL_ERROR "JSON vessel_name was '${vessel_name}', expected Ocean Watch")
+endif()
+
+string(JSON vessel_type GET "${json_report}" vessels 0 vessel_type)
+if(NOT vessel_type STREQUAL "Cargo")
+    message(FATAL_ERROR "JSON vessel_type was '${vessel_type}', expected Cargo")
+endif()
+
+string(JSON flag_state GET "${json_report}" vessels 0 flag_state)
+if(NOT flag_state STREQUAL "GBR")
+    message(FATAL_ERROR "JSON flag_state was '${flag_state}', expected GBR")
+endif()
+
 string(JSON root_event_count LENGTH "${json_report}" events)
 if(root_event_count LESS 1)
     message(FATAL_ERROR "JSON root events array was empty; expected event evidence")
@@ -167,7 +182,7 @@ math(EXPR sample_last_event_index "${sample_event_count} - 1")
 foreach(event_index RANGE 0 ${sample_last_event_index})
     string(JSON event_type GET "${sample_json_report}" events ${event_index} event_type)
     if(event_type STREQUAL "PROTECTED_AREA_ENTRY" OR
-       event_type STREQUAL "PROTECTED_AREA_NEAR_BOUNDARY" OR
+       event_type STREQUAL "LOITERING_NEAR_BOUNDARY" OR
        event_type STREQUAL "LOW_SPEED_INSIDE_PROTECTED_AREA" OR
        event_type STREQUAL "AIS_GAP_NEAR_PROTECTED_AREA")
         set(found_protected_area_event TRUE)

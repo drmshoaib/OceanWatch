@@ -316,7 +316,7 @@ table {
 }
 
 .vessel-table {
-  min-width: 980px;
+  min-width: 1080px;
 }
 
 .run-table th:nth-child(n+3),
@@ -467,7 +467,7 @@ tbody tr:hover,
 
 .filter-row {
   align-items: end;
-  grid-template-columns: 150px 150px minmax(170px, auto) minmax(120px, auto);
+  grid-template-columns: 150px 150px minmax(170px, auto) minmax(120px, auto) 150px;
   margin-bottom: 14px;
 }
 

@@ -6,6 +6,7 @@
 #include <charconv>
 #include <cmath>
 #include <fstream>
+#include <initializer_list>
 #include <limits>
 #include <map>
 #include <numeric>
@@ -180,6 +181,49 @@ void require_range(
     return fields.at(header_index.at(std::string{column_name}));
 }
 
+[[nodiscard]] std::optional<std::string> optional_field_for_any(
+    const std::vector<std::string>& fields,
+    const std::unordered_map<std::string, std::size_t>& header_index,
+    std::initializer_list<std::string_view> column_names)
+{
+    for (const auto column_name : column_names) {
+        const auto iterator = header_index.find(std::string{column_name});
+        if (iterator == header_index.end() || iterator->second >= fields.size()) {
+            continue;
+        }
+
+        auto value = trim(fields[iterator->second]);
+        if (!value.empty()) {
+            return value;
+        }
+    }
+
+    return std::nullopt;
+}
+
+[[nodiscard]] std::optional<double> parse_optional_double(
+    const std::vector<std::string>& fields,
+    const std::unordered_map<std::string, std::size_t>& header_index,
+    std::initializer_list<std::string_view> column_names,
+    std::size_t line_number)
+{
+    for (const auto column_name : column_names) {
+        const auto iterator = header_index.find(std::string{column_name});
+        if (iterator == header_index.end() || iterator->second >= fields.size()) {
+            continue;
+        }
+
+        const auto value = trim(fields[iterator->second]);
+        if (value.empty()) {
+            continue;
+        }
+
+        return parse_double(value, column_name, line_number);
+    }
+
+    return std::nullopt;
+}
+
 [[nodiscard]] AISPoint parse_point(
     const std::vector<std::string>& fields,
     const std::unordered_map<std::string, std::size_t>& header_index,
@@ -192,6 +236,15 @@ void require_range(
         .longitude = parse_double(field_for(fields, header_index, "longitude"), "longitude", line_number),
         .speed_knots = parse_double(field_for(fields, header_index, "speed_knots"), "speed_knots", line_number),
         .course_deg = parse_double(field_for(fields, header_index, "course_deg"), "course_deg", line_number),
+        .mmsi = optional_field_for_any(fields, header_index, {"mmsi"}),
+        .imo = optional_field_for_any(fields, header_index, {"imo"}),
+        .vessel_name = optional_field_for_any(fields, header_index, {"vessel_name", "name"}),
+        .vessel_type = optional_field_for_any(fields, header_index, {"vessel_type", "ship_type"}),
+        .flag_state = optional_field_for_any(fields, header_index, {"flag_state", "flag"}),
+        .heading_deg = parse_optional_double(fields, header_index, {"heading_deg", "heading"}, line_number),
+        .destination = optional_field_for_any(fields, header_index, {"destination"}),
+        .navigational_status =
+            optional_field_for_any(fields, header_index, {"navigational_status", "nav_status"}),
     };
 
     if (point.vessel_id.empty()) {
@@ -233,6 +286,12 @@ void require_range(
         line_number,
         "ais_invalid_numeric_value",
         "invalid_numeric_value");
+    if (point.heading_deg && (*point.heading_deg < 0.0 || (*point.heading_deg > 360.0 && *point.heading_deg != 511.0))) {
+        throw CsvLoadError{
+            line_error(line_number, "heading_deg outside expected range [0, 360] or AIS unknown value 511"),
+            "ais_invalid_numeric_value",
+            "invalid_numeric_value"};
+    }
 
     try {
         (void)time_difference_hours(point.timestamp, point.timestamp);

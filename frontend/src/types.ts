@@ -73,6 +73,14 @@ export type AnalysisWarning = {
 
 export type Vessel = {
   vessel_id: string;
+  mmsi?: string | null;
+  imo?: string | null;
+  vessel_name?: string | null;
+  vessel_type?: string | null;
+  flag_state?: string | null;
+  heading_deg?: number | null;
+  destination?: string | null;
+  navigational_status?: string | null;
   risk_score?: number;
   risk_band?: string;
   event_count?: number;

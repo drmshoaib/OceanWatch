@@ -14,7 +14,8 @@ enum class AnalysisEventType {
     LowSpeedCluster,
     HighTurningCluster,
     ProtectedAreaEntry,
-    ProtectedAreaNearBoundary,
+    LoiteringNearBoundary,
+    ProtectedAreaNearBoundary = LoiteringNearBoundary,
     LowSpeedInsideProtectedArea,
     AISGapNearProtectedArea,
 };
@@ -65,8 +66,8 @@ struct AnalysisEvent {
         return "HIGH_TURNING_CLUSTER";
     case AnalysisEventType::ProtectedAreaEntry:
         return "PROTECTED_AREA_ENTRY";
-    case AnalysisEventType::ProtectedAreaNearBoundary:
-        return "PROTECTED_AREA_NEAR_BOUNDARY";
+    case AnalysisEventType::LoiteringNearBoundary:
+        return "LOITERING_NEAR_BOUNDARY";
     case AnalysisEventType::LowSpeedInsideProtectedArea:
         return "LOW_SPEED_INSIDE_PROTECTED_AREA";
     case AnalysisEventType::AISGapNearProtectedArea:

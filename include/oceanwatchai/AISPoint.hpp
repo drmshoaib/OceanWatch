@@ -1,5 +1,6 @@
 #pragma once
 
+#include <optional>
 #include <string>
 
 namespace oceanwatchai {
@@ -13,6 +14,14 @@ struct AISPoint {
     double longitude{};
     double speed_knots{};
     double course_deg{};
+    std::optional<std::string> mmsi;
+    std::optional<std::string> imo;
+    std::optional<std::string> vessel_name;
+    std::optional<std::string> vessel_type;
+    std::optional<std::string> flag_state;
+    std::optional<double> heading_deg;
+    std::optional<std::string> destination;
+    std::optional<std::string> navigational_status;
 };
 
 } // namespace oceanwatchai

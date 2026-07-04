@@ -22,7 +22,7 @@ The root object contains:
 
 - `run_metadata`: run ID, timestamp, version, command-line arguments, input paths, config hash, row counts, vessel count, warning count, and error count.
 - `config`: the active analysis configuration used for the run, including feature extraction, risk scoring, risk bands, and protected-area settings.
-- `vessels`: one object per analysed vessel with extracted features, risk score, risk band, risk component scores, explanations, and protected-area summary when available.
+- `vessels`: one object per analysed vessel with optional AIS identity metadata, extracted features, risk score, risk band, risk component scores, explanations, and protected-area summary when available.
 - `events`: deterministic event-level evidence detected from vessel tracks, including AIS gaps, low-speed clusters, high-turning clusters, and protected-area evidence.
 - `warnings`: structured recoverable warnings with code, type, severity, row number, vessel ID, message, and raw CSV line when available.
 - `summary`: aggregate counts, event count, and highest-risk information.
@@ -33,6 +33,7 @@ Protected-area visit summaries include `area_name`, `geometry_type`, inside/near
 
 Vessel objects include:
 
+- `mmsi`, `imo`, `vessel_name`, `vessel_type`, `flag_state`, `heading_deg`, `destination`, and `navigational_status` when those optional AIS columns are present.
 - `event_count`: number of events detected for that vessel.
 - `event_ids`: deterministic IDs for those events.
 
@@ -61,6 +62,8 @@ Each object in the root `events` array contains:
 - `message`
 
 Optional event context fields are emitted as `null` when absent.
+
+Stable MVP event types include `AIS_GAP`, `LOW_SPEED_CLUSTER`, `HIGH_TURNING_CLUSTER`, `PROTECTED_AREA_ENTRY`, and `LOITERING_NEAR_BOUNDARY`.
 
 ## Notes
 

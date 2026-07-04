@@ -32,6 +32,14 @@ oceanwatchai::VesselTrack make_track()
         .longitude = 1.4220,
         .speed_knots = 8.4,
         .course_deg = 145.0,
+        .mmsi = std::string{"235123456"},
+        .imo = std::string{"IMO9876543"},
+        .vessel_name = std::string{"Ocean Watch"},
+        .vessel_type = std::string{"Cargo"},
+        .flag_state = std::string{"GBR"},
+        .heading_deg = 142.0,
+        .destination = std::string{"London"},
+        .navigational_status = std::string{"Under way using engine"},
     });
     track.add_point(oceanwatchai::AISPoint{
         .vessel_id = "FV-JSON-001",
@@ -194,6 +202,14 @@ TEST_CASE("JSON report writer creates structured machine-readable output")
     REQUIRE(root["vessels"].is_array());
     REQUIRE(root["vessels"].size() == 1);
     CHECK(root["vessels"][0]["vessel_id"] == "FV-JSON-001");
+    CHECK(root["vessels"][0]["mmsi"] == "235123456");
+    CHECK(root["vessels"][0]["imo"] == "IMO9876543");
+    CHECK(root["vessels"][0]["vessel_name"] == "Ocean Watch");
+    CHECK(root["vessels"][0]["vessel_type"] == "Cargo");
+    CHECK(root["vessels"][0]["flag_state"] == "GBR");
+    CHECK(root["vessels"][0]["heading_deg"].get<double>() == Catch::Approx(142.0));
+    CHECK(root["vessels"][0]["destination"] == "London");
+    CHECK(root["vessels"][0]["navigational_status"] == "Under way using engine");
     CHECK(root["vessels"][0]["point_count"] == 2);
     CHECK(root["vessels"][0]["risk_score"].get<double>() == Catch::Approx(76.0));
     CHECK(root["vessels"][0]["risk_band"] == "Critical");

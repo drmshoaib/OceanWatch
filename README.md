@@ -21,6 +21,7 @@ This project is intentionally scoped to AIS trajectory data. It does not process
 - Modern C++20 codebase with CMake and Visual Studio support
 - AIS CSV ingestion with structured row-level warnings and `--fail-on-warnings`
 - Vessel-track grouping and timestamp ordering
+- Optional enriched AIS identity fields including MMSI, IMO, vessel name/type, flag, heading, destination, and navigational status
 - Haversine distance, heading-change, elapsed-time, speed consistency, and acceleration utilities
 - Configurable feature extraction for low-speed behaviour, turning, AIS gaps, duration, and distance
 - Configurable deterministic risk scoring with component explanations and risk bands
@@ -66,6 +67,10 @@ Alembic migration scaffolding is available for the initial backend schema. Postg
 A React and TypeScript analyst dashboard is available under `frontend/`. It connects to the FastAPI backend, checks backend health, shows a default sample-data analysis run on first startup, uploads AIS/protected-area/config files, selects built-in scoring profiles, lists persisted analysis runs, filters vessel rankings, opens vessel detail, displays GeoJSON tracks/events on a Leaflet map, and links to generated CSV, Markdown, JSON, and GeoJSON reports.
 
 The dashboard is a local MVP interface. It has live-refresh tracking over the backend API, but external live AIS feed ingestion still requires a data provider and remains future work. Authentication, multi-user workflow, saved analyst notes, production deployment, and protected-area polygon overlays remain future work.
+
+## Phase 8 Status
+
+Phase 8 richer AIS schema support is underway. The engine accepts optional AIS metadata columns while preserving the minimal CSV schema, JSON/GeoJSON reports carry vessel identity fields, event output uses the stable Phase 8 event vocabulary, and the dashboard can filter vessels by type when that metadata is present.
 
 ## Visual Overview
 
@@ -298,6 +303,8 @@ C++ is a good fit for this prototype because maritime trajectory analysis can be
 - [Phase 1 engine hardening](docs/phase_1_engine_hardening.md)
 - [Phase 2 polygon protected areas](docs/phase_2_polygon_protected_areas.md)
 - [Phase 3 event evidence](docs/phase_3_event_evidence.md)
+- [Phase 8 richer AIS and events](docs/phase_8_richer_ais_events.md)
+- [MVP Phase 1-7 audit](docs/mvp_phase_1_7_audit.md)
 - [Backend service](docs/backend_service.md)
 - [Backend persistence](docs/backend_persistence.md)
 - [Analyst dashboard](docs/analyst_dashboard.md)

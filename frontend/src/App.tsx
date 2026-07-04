@@ -52,6 +52,7 @@ function App() {
   const [minScore, setMinScore] = useState(0);
   const [protectedOnly, setProtectedOnly] = useState(false);
   const [aisGapOnly, setAisGapOnly] = useState(false);
+  const [vesselType, setVesselType] = useState("all");
   const [scoringProfiles, setScoringProfiles] = useState<ScoringProfile[]>([]);
   const [selectedScoringProfile, setSelectedScoringProfile] = useState("default");
   const [uploading, setUploading] = useState(false);
@@ -224,6 +225,9 @@ function App() {
 
   const filteredVessels = useMemo(() => {
     return vessels.filter((vessel) => {
+      if (vesselType !== "all" && vesselTypeLabel(vessel) !== vesselType) {
+        return false;
+      }
       if (protectedOnly && !hasProtectedAreaActivity(vessel)) {
         return false;
       }
@@ -232,7 +236,18 @@ function App() {
       }
       return true;
     });
-  }, [vessels, protectedOnly, aisGapOnly]);
+  }, [vessels, vesselType, protectedOnly, aisGapOnly]);
+
+  const vesselTypeOptions = useMemo(() => {
+    const types = new Set<string>();
+    vessels.forEach((vessel) => {
+      const label = vesselTypeLabel(vessel);
+      if (label !== "-") {
+        types.add(label);
+      }
+    });
+    return ["all", ...Array.from(types).sort((left, right) => left.localeCompare(right))];
+  }, [vessels]);
 
   async function handleUpload(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -418,6 +433,16 @@ function App() {
               <input type="checkbox" checked={aisGapOnly} onChange={(event) => setAisGapOnly(event.target.checked)} />
               <span>AIS gaps</span>
             </label>
+            <label>
+              <span>Vessel Type</span>
+              <select value={vesselType} onChange={(event) => setVesselType(event.target.value)}>
+                {vesselTypeOptions.map((type) => (
+                  <option key={type} value={type}>
+                    {type === "all" ? "All" : type}
+                  </option>
+                ))}
+              </select>
+            </label>
           </div>
           <VesselTable vessels={filteredVessels} selectedVesselId={selectedVesselId} onSelect={setSelectedVesselId} />
         </section>
@@ -558,6 +583,7 @@ function VesselTable({
         <thead>
           <tr>
             <th>Vessel</th>
+            <th>Type</th>
             <th>Score</th>
             <th>Band</th>
             <th>Events</th>
@@ -570,7 +596,7 @@ function VesselTable({
         <tbody>
           {vessels.length === 0 ? (
             <tr>
-              <td colSpan={8}>No vessels match the current filters.</td>
+              <td colSpan={9}>No vessels match the current filters.</td>
             </tr>
           ) : (
             vessels.map((vessel) => (
@@ -579,7 +605,8 @@ function VesselTable({
                 className={vessel.vessel_id === selectedVesselId ? "selected-row" : ""}
                 onClick={() => onSelect(vessel.vessel_id)}
               >
-                <td className="strong-cell">{vessel.vessel_id}</td>
+                <td className="strong-cell">{vesselTitle(vessel)}</td>
+                <td>{vesselTypeLabel(vessel)}</td>
                 <td>{formatNumber(vessel.risk_score, 1)}</td>
                 <td>
                   <RiskBadge band={vessel.risk_band} />
@@ -609,7 +636,15 @@ function VesselDetail({ detail }: { detail: VesselDetailResponse | null }) {
       <div className="key-value-grid">
         <div>
           <span>Vessel</span>
-          <strong>{vessel.vessel_id}</strong>
+          <strong>{vesselTitle(vessel)}</strong>
+        </div>
+        <div>
+          <span>Type</span>
+          <strong>{vesselTypeLabel(vessel)}</strong>
+        </div>
+        <div>
+          <span>Flag / MMSI</span>
+          <strong>{[vessel.flag_state, vessel.mmsi].filter(Boolean).join(" / ") || "-"}</strong>
         </div>
         <div>
           <span>Risk</span>
@@ -622,6 +657,10 @@ function VesselDetail({ detail }: { detail: VesselDetailResponse | null }) {
         <div>
           <span>Track Points</span>
           <strong>{formatValue(vessel.point_count)}</strong>
+        </div>
+        <div>
+          <span>Destination</span>
+          <strong>{formatValue(vessel.destination)}</strong>
         </div>
       </div>
 
@@ -931,6 +970,14 @@ function hasProtectedAreaActivity(vessel: Vessel): boolean {
     return false;
   }
   return Number(summary.total_time_inside_hours || 0) > 0 || Number(summary.total_time_near_hours || 0) > 0;
+}
+
+function vesselTitle(vessel: Vessel): string {
+  return vessel.vessel_name ? `${vessel.vessel_name} (${vessel.vessel_id})` : vessel.vessel_id;
+}
+
+function vesselTypeLabel(vessel: Vessel): string {
+  return vessel.vessel_type?.trim() || "-";
 }
 
 function profileName(status: RunStatusResponse | null): string {

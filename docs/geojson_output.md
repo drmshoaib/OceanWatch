@@ -32,6 +32,7 @@ Each vessel with at least two valid AIS points is emitted as a `LineString` feat
 - `geometry.coordinates`: AIS points in GeoJSON coordinate order, `[longitude, latitude]`
 - `properties.feature_type`: `vessel_track`
 - `properties.vessel_id`
+- optional AIS identity properties such as `mmsi`, `imo`, `vessel_name`, `vessel_type`, `flag_state`, `heading_deg`, `destination`, and `navigational_status`
 - `properties.point_count`
 - `properties.start_time`
 - `properties.end_time`
@@ -68,10 +69,12 @@ Event feature properties include:
 
 Optional event context fields are emitted as `null` when absent.
 
+Stable MVP event types include `AIS_GAP`, `LOW_SPEED_CLUSTER`, `HIGH_TURNING_CLUSTER`, `PROTECTED_AREA_ENTRY`, and `LOITERING_NEAR_BOUNDARY`.
+
 Event geometry uses GeoJSON coordinate order `[longitude, latitude]`.
 
 - Segment-like events use a `LineString` when start and end coordinates differ.
-- Point-like events, such as protected-area entry and near-boundary events, use a `Point`.
+- Point-like events, such as protected-area entry and loitering-near-boundary events, use a `Point`.
 - Any event with identical start and end coordinates uses a `Point` to avoid degenerate LineStrings.
 
 ## Deferred

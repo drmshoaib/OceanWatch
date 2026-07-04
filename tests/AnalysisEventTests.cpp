@@ -23,8 +23,12 @@ TEST_CASE("Analysis event type converts to stable JSON-friendly strings")
         "PROTECTED_AREA_ENTRY");
     CHECK(
         std::string{
+            oceanwatchai::analysis_event_type_to_string(oceanwatchai::AnalysisEventType::LoiteringNearBoundary)} ==
+        "LOITERING_NEAR_BOUNDARY");
+    CHECK(
+        std::string{
             oceanwatchai::analysis_event_type_to_string(oceanwatchai::AnalysisEventType::ProtectedAreaNearBoundary)} ==
-        "PROTECTED_AREA_NEAR_BOUNDARY");
+        "LOITERING_NEAR_BOUNDARY");
     CHECK(
         std::string{ oceanwatchai::analysis_event_type_to_string(
             oceanwatchai::AnalysisEventType::LowSpeedInsideProtectedArea)} ==
