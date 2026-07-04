@@ -13,7 +13,7 @@ Implemented:
 - Select a built-in scoring profile, with uploaded config JSON treated as a custom override.
 - Review persisted analysis runs from `GET /analysis-runs`.
 - Filter run history by status.
-- Inspect run status, profile, config hash, summary counts, warnings, and report links.
+- Inspect run status, profile, model version, AIS/config hashes, summary counts, warnings, and report links.
 - Filter vessel rankings by risk band, minimum score, vessel type, protected-area activity, and AIS gaps.
 - Inspect vessel explanations, event evidence, and GeoJSON map features.
 - Track updates through live dashboard refresh over the backend API.

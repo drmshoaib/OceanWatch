@@ -12,9 +12,13 @@ struct RunMetadata {
     std::string run_id;
     std::string generated_at;
     std::string software_version;
+    std::string model_version;
     std::vector<std::string> command_line_arguments;
+    std::string reproducibility_command;
     std::filesystem::path ais_input_file;
+    std::string ais_input_hash;
     std::optional<std::filesystem::path> protected_areas_file;
+    std::optional<std::string> protected_areas_hash;
     std::optional<std::filesystem::path> config_file;
     std::optional<std::string> config_hash;
     std::size_t total_rows_read{};
@@ -43,6 +47,7 @@ struct RunMetadataInput {
 
 [[nodiscard]] std::string generate_run_id();
 [[nodiscard]] std::string current_utc_timestamp_iso8601();
+[[nodiscard]] std::string file_fnv1a64_hash(const std::filesystem::path& file_path);
 [[nodiscard]] std::string config_file_fnv1a64_hash(const std::filesystem::path& file_path);
 [[nodiscard]] RunMetadata make_run_metadata(const RunMetadataInput& input);
 

@@ -352,12 +352,23 @@ void write_markdown_report(
         output << "| Run ID | " << markdown_escape(run.run_id) << " |\n";
         output << "| Generated at UTC | " << markdown_escape(run.generated_at) << " |\n";
         output << "| Software version | " << markdown_escape(run.software_version) << " |\n";
+        output << "| Model version | " << markdown_escape(run.model_version) << " |\n";
         output << "| AIS input | `" << markdown_escape(run.ais_input_file.string()) << "` |\n";
+        output << "| AIS input hash | " << markdown_escape(run.ais_input_hash) << " |\n";
         output << "| Protected areas input | " << markdown_optional_path(run.protected_areas_file) << " |\n";
+        output << "| Protected areas hash | " << markdown_optional_text(run.protected_areas_hash) << " |\n";
         output << "| Config file | " << markdown_optional_path(run.config_file) << " |\n";
         output << "| Config hash | " << markdown_optional_text(run.config_hash) << " |\n";
+        output << "| Total AIS rows | " << run.total_rows_read << " |\n";
+        output << "| Valid AIS rows | " << run.valid_rows << " |\n";
+        output << "| Skipped AIS rows | " << run.skipped_rows << " |\n";
         output << "| Vessels analysed | " << run.vessel_count << " |\n";
+        output << "| Protected areas loaded | " << run.protected_area_count << " |\n";
         output << "| Warnings | " << run.warning_count << " |\n\n";
+        if (!run.reproducibility_command.empty()) {
+            output << "Reproducibility command:\n\n";
+            output << "```powershell\n" << run.reproducibility_command << "\n```\n\n";
+        }
     }
 
     output << "## Summary Table\n\n";
@@ -407,6 +418,9 @@ void write_markdown_report(
             output << '\n';
         }
     }
+
+    output << "\n## Analyst Notes\n\n";
+    output << "No analyst notes were recorded in this generated report.\n";
 
     output << "\n## Limitations\n\n";
     output << "- AIS timestamps are treated as UTC ISO-8601 strings.\n";

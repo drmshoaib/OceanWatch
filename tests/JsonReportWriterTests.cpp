@@ -172,8 +172,13 @@ TEST_CASE("JSON report writer creates structured machine-readable output")
         .run_id = "json-writer-test",
         .generated_at = "2026-07-02T12:00:00Z",
         .software_version = "0.1.0",
+        .model_version = "deterministic-risk-v1",
         .command_line_arguments = {"OceanWatchAI.exe", "--json-output", "risk_report.json"},
+        .reproducibility_command = "OceanWatchAI.exe --json-output risk_report.json",
         .ais_input_file = "data/sample/sample_ais.csv",
+        .ais_input_hash = "1111222233334444",
+        .protected_areas_file = std::filesystem::path{"data/sample/protected_areas.csv"},
+        .protected_areas_hash = std::string{"5555666677778888"},
         .config_file = std::filesystem::path{"configs/default_config.json"},
         .config_hash = std::string{"0123456789abcdef"},
         .total_rows_read = 3,
@@ -198,6 +203,10 @@ TEST_CASE("JSON report writer creates structured machine-readable output")
     REQUIRE(root.contains("summary"));
 
     CHECK(root["run_metadata"]["run_id"] == "json-writer-test");
+    CHECK(root["run_metadata"]["model_version"] == "deterministic-risk-v1");
+    CHECK(root["run_metadata"]["reproducibility_command"] == "OceanWatchAI.exe --json-output risk_report.json");
+    CHECK(root["run_metadata"]["ais_input_hash"] == "1111222233334444");
+    CHECK(root["run_metadata"]["protected_areas_hash"] == "5555666677778888");
     CHECK(root["config"]["feature_extraction"]["low_speed_max_knots"].get<double>() == Catch::Approx(4.5));
     REQUIRE(root["vessels"].is_array());
     REQUIRE(root["vessels"].size() == 1);
@@ -248,6 +257,9 @@ TEST_CASE("JSON report writer creates structured machine-readable output")
     CHECK(root["warnings"][0]["row_number"] == 3);
 
     CHECK(root["summary"]["vessel_count"] == 1);
+    CHECK(root["summary"]["total_rows_read"] == 3);
+    CHECK(root["summary"]["valid_rows"] == 2);
+    CHECK(root["summary"]["skipped_rows"] == 1);
     CHECK(root["summary"]["warning_count"] == 1);
     CHECK(root["summary"]["highest_risk_score"].get<double>() == Catch::Approx(76.0));
     CHECK(root["summary"]["highest_risk_band"] == "Critical");

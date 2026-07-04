@@ -530,6 +530,8 @@ function RunSummary({
   const summary = status?.summary;
   const profile = profileName(status);
   const hash = configHash(status);
+  const model = modelVersion(status);
+  const aisHash = aisInputHash(status);
   return (
     <div className="summary-layout">
       <div className="metric-tile">
@@ -563,6 +565,14 @@ function RunSummary({
       <div className="metric-tile">
         <span>Config Hash</span>
         <strong>{hash}</strong>
+      </div>
+      <div className="metric-tile">
+        <span>Model</span>
+        <strong>{model}</strong>
+      </div>
+      <div className="metric-tile">
+        <span>AIS Hash</span>
+        <strong>{aisHash}</strong>
       </div>
     </div>
   );
@@ -998,6 +1008,18 @@ function profileName(status: RunStatusResponse | null): string {
 function configHash(status: RunStatusResponse | null): string {
   const metadata = asRecord(status?.run_metadata);
   const hash = metadata?.config_hash;
+  return typeof hash === "string" && hash ? hash : "-";
+}
+
+function modelVersion(status: RunStatusResponse | null): string {
+  const metadata = asRecord(status?.run_metadata);
+  const version = metadata?.model_version;
+  return typeof version === "string" && version ? version : "-";
+}
+
+function aisInputHash(status: RunStatusResponse | null): string {
+  const metadata = asRecord(status?.run_metadata);
+  const hash = metadata?.ais_input_hash;
   return typeof hash === "string" && hash ? hash : "-";
 }
 

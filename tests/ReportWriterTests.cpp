@@ -122,6 +122,26 @@ TEST_CASE("Report writer creates compact CSV and GitHub Markdown reports")
     const auto markdown_path = output_dir / "nested" / "risk_report.md";
     const auto custom_markdown_path = output_dir / "nested" / "custom_risk_report.md";
     const std::vector<oceanwatchai::VesselAnalysisReport> reports{make_report()};
+    const oceanwatchai::RunMetadata run_metadata{
+        .run_id = "report-writer-run",
+        .generated_at = "2026-07-04T12:00:00Z",
+        .software_version = "0.1.0",
+        .model_version = "deterministic-risk-v1",
+        .command_line_arguments = {"OceanWatchAI.exe", "--ais", "data/sample/sample_ais.csv"},
+        .reproducibility_command = "OceanWatchAI.exe --ais data/sample/sample_ais.csv",
+        .ais_input_file = "data/sample/sample_ais.csv",
+        .ais_input_hash = "1111222233334444",
+        .protected_areas_file = std::filesystem::path{"data/sample/protected_areas.csv"},
+        .protected_areas_hash = std::string{"5555666677778888"},
+        .config_file = std::filesystem::path{"configs/default_config.json"},
+        .config_hash = std::string{"9999aaaabbbbcccc"},
+        .total_rows_read = 10,
+        .valid_rows = 8,
+        .skipped_rows = 2,
+        .vessel_count = 1,
+        .protected_area_count = 3,
+        .warning_count = 2,
+    };
 
     oceanwatchai::write_csv_report(csv_path, reports);
     oceanwatchai::write_markdown_report(
@@ -130,7 +150,9 @@ TEST_CASE("Report writer creates compact CSV and GitHub Markdown reports")
             .ais_path = "data/sample/sample_ais.csv",
             .protected_areas_path = std::filesystem::path{"data/sample/protected_areas.csv"},
             .ais_point_count = 8,
+            .ais_warning_count = 2,
             .protected_area_count = 3,
+            .run_metadata = run_metadata,
         },
         reports);
     auto protected_area_config = oceanwatchai::ProtectedAreaConfig{};
@@ -189,6 +211,16 @@ TEST_CASE("Report writer creates compact CSV and GitHub Markdown reports")
     CHECK(markdown.find("### FV-REPORT-001") != std::string::npos);
     CHECK(markdown.find("- quoted \"risk\", explanation") != std::string::npos);
     CHECK(markdown.find("## Limitations") != std::string::npos);
+    CHECK(markdown.find("## Analysis Metadata") != std::string::npos);
+    CHECK(markdown.find("| Model version | deterministic-risk-v1 |") != std::string::npos);
+    CHECK(markdown.find("| AIS input hash | 1111222233334444 |") != std::string::npos);
+    CHECK(markdown.find("| Protected areas hash | 5555666677778888 |") != std::string::npos);
+    CHECK(markdown.find("| Config hash | 9999aaaabbbbcccc |") != std::string::npos);
+    CHECK(markdown.find("| Total AIS rows | 10 |") != std::string::npos);
+    CHECK(markdown.find("| Valid AIS rows | 8 |") != std::string::npos);
+    CHECK(markdown.find("| Skipped AIS rows | 2 |") != std::string::npos);
+    CHECK(markdown.find("Reproducibility command:") != std::string::npos);
+    CHECK(markdown.find("## Analyst Notes") != std::string::npos);
 
     const auto custom_markdown = read_file(custom_markdown_path);
     CHECK(custom_markdown.find("| FV-REPORT-001 | 76.00 | Critical | 25.00 | 0.00 | 50.00 | 25.00 | 17.50 | 40.00 |") !=

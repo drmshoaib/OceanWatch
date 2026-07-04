@@ -20,12 +20,12 @@ CSV and Markdown reports are still written as before. JSON output is only produc
 
 The root object contains:
 
-- `run_metadata`: run ID, timestamp, version, command-line arguments, input paths, config hash, row counts, vessel count, warning count, and error count.
+- `run_metadata`: run ID, timestamp, software/model versions, command-line arguments, reproducibility command, input paths, input hashes, config hash, row counts, vessel count, warning count, and error count.
 - `config`: the active analysis configuration used for the run, including feature extraction, risk scoring, risk bands, and protected-area settings.
 - `vessels`: one object per analysed vessel with optional AIS identity metadata, extracted features, risk score, risk band, risk component scores, explanations, and protected-area summary when available.
 - `events`: deterministic event-level evidence detected from vessel tracks, including AIS gaps, low-speed clusters, high-turning clusters, and protected-area evidence.
 - `warnings`: structured recoverable warnings with code, type, severity, row number, vessel ID, message, and raw CSV line when available.
-- `summary`: aggregate counts, event count, and highest-risk information.
+- `summary`: row-processing counts, aggregate entity counts, event count, and highest-risk information.
 
 Optional paths and optional hashes are emitted as `null` when absent.
 

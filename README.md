@@ -30,6 +30,7 @@ This project is intentionally scoped to AIS trajectory data. It does not process
 - Protected-area proximity for CSV circle definitions and GeoJSON Polygon/MultiPolygon boundaries
 - Event-level evidence in Markdown, JSON, and GeoJSON reports for analyst triage
 - Run metadata, run IDs, config hashes, and provenance fields
+- Input-file hashes, model version, and reproducibility command in run metadata
 - CSV, GitHub-friendly Markdown, structured JSON, and GeoJSON track/event output
 - Stable CLI flags for backend/API orchestration
 - FastAPI backend foundation for upload, run status, vessel rankings, vessel detail, and report download
@@ -71,6 +72,10 @@ The dashboard is a local MVP interface. It has live-refresh tracking over the ba
 ## Phase 8 Status
 
 Phase 8 richer AIS schema support is underway. The engine accepts optional AIS metadata columns while preserving the minimal CSV schema, JSON/GeoJSON reports carry vessel identity fields, event output uses the stable Phase 8 event vocabulary, and the dashboard can filter vessels by type when that metadata is present.
+
+## Phase 9 Status
+
+Phase 9 auditability and reports are underway. Run metadata now records the deterministic model version, AIS/protected-area/config hashes, full row-processing counts, and a reproducibility command. Markdown reports expose the same provenance block, include analyst-notes space, and keep the limitations section visible for review.
 
 ## Visual Overview
 
@@ -304,6 +309,7 @@ C++ is a good fit for this prototype because maritime trajectory analysis can be
 - [Phase 2 polygon protected areas](docs/phase_2_polygon_protected_areas.md)
 - [Phase 3 event evidence](docs/phase_3_event_evidence.md)
 - [Phase 8 richer AIS and events](docs/phase_8_richer_ais_events.md)
+- [Phase 9 auditability and reports](docs/phase_9_auditability_reports.md)
 - [MVP Phase 1-7 audit](docs/mvp_phase_1_7_audit.md)
 - [Backend service](docs/backend_service.md)
 - [Backend persistence](docs/backend_persistence.md)

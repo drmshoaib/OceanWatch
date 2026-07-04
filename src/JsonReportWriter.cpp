@@ -73,9 +73,13 @@ void ensure_parent_directory(const std::filesystem::path& output_path)
         {"run_id", metadata.run_id},
         {"generated_at", metadata.generated_at},
         {"software_version", metadata.software_version},
+        {"model_version", metadata.model_version},
         {"command_line_arguments", metadata.command_line_arguments},
+        {"reproducibility_command", metadata.reproducibility_command},
         {"ais_input_file", metadata.ais_input_file.string()},
+        {"ais_input_hash", metadata.ais_input_hash},
         {"protected_areas_file", optional_path_json(metadata.protected_areas_file)},
+        {"protected_areas_hash", optional_string_json(metadata.protected_areas_hash)},
         {"config_file", optional_path_json(metadata.config_file)},
         {"config_hash", optional_string_json(metadata.config_hash)},
         {"total_rows_read", metadata.total_rows_read},
@@ -415,6 +419,9 @@ template <typename Accessor>
     }
 
     return nlohmann::json{
+        {"total_rows_read", metadata.total_rows_read},
+        {"valid_rows", metadata.valid_rows},
+        {"skipped_rows", metadata.skipped_rows},
         {"vessel_count", metadata.vessel_count},
         {"warning_count", metadata.warning_count},
         {"highest_risk_score", reports.empty() ? nlohmann::json(nullptr) : nlohmann::json(highest_score)},

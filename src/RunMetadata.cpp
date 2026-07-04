@@ -12,6 +12,7 @@
 #include <sstream>
 #include <stdexcept>
 #include <string_view>
+#include <vector>
 
 namespace oceanwatchai {
 namespace {
@@ -58,6 +59,46 @@ void update_fnv1a(std::uint64_t& hash, std::string_view bytes)
     }
 }
 
+[[nodiscard]] std::string quote_command_argument(std::string_view argument)
+{
+    if (argument.empty()) {
+        return "\"\"";
+    }
+
+    const auto needs_quotes = argument.find_first_of(" \t\r\n\"") != std::string_view::npos;
+    if (!needs_quotes) {
+        return std::string{argument};
+    }
+
+    std::string quoted;
+    quoted.reserve(argument.size() + 2);
+    quoted.push_back('"');
+    for (const auto ch : argument) {
+        if (ch == '"') {
+            quoted.push_back('\\');
+        }
+        quoted.push_back(ch);
+    }
+    quoted.push_back('"');
+    return quoted;
+}
+
+[[nodiscard]] std::string make_reproducibility_command(const std::vector<std::string>& command_line_arguments)
+{
+    if (command_line_arguments.empty()) {
+        return {};
+    }
+
+    std::ostringstream command;
+    for (std::size_t index = 0; index < command_line_arguments.size(); ++index) {
+        if (index > 0) {
+            command << ' ';
+        }
+        command << quote_command_argument(command_line_arguments[index]);
+    }
+    return command.str();
+}
+
 } // namespace
 
 std::string generate_run_id()
@@ -85,11 +126,11 @@ std::string current_utc_timestamp_iso8601()
     return output.str();
 }
 
-std::string config_file_fnv1a64_hash(const std::filesystem::path& file_path)
+std::string file_fnv1a64_hash(const std::filesystem::path& file_path)
 {
     std::ifstream input{file_path, std::ios::binary};
     if (!input) {
-        throw std::runtime_error{"Unable to open analysis config file for hashing: " + file_path.string()};
+        throw std::runtime_error{"Unable to open input file for hashing: " + file_path.string()};
     }
 
     std::uint64_t hash = kFnv1aOffsetBasis;
@@ -105,15 +146,29 @@ std::string config_file_fnv1a64_hash(const std::filesystem::path& file_path)
     return to_hex(hash);
 }
 
+std::string config_file_fnv1a64_hash(const std::filesystem::path& file_path)
+{
+    try {
+        return file_fnv1a64_hash(file_path);
+    } catch (const std::runtime_error&) {
+        throw std::runtime_error{"Unable to open analysis config file for hashing: " + file_path.string()};
+    }
+}
+
 RunMetadata make_run_metadata(const RunMetadataInput& input)
 {
     return RunMetadata{
         .run_id = input.run_id.value_or(generate_run_id()),
         .generated_at = current_utc_timestamp_iso8601(),
         .software_version = std::string{OCEANWATCHAI_VERSION},
+        .model_version = std::string{OCEANWATCHAI_MODEL_VERSION},
         .command_line_arguments = input.command_line_arguments,
+        .reproducibility_command = make_reproducibility_command(input.command_line_arguments),
         .ais_input_file = input.ais_input_file,
+        .ais_input_hash = file_fnv1a64_hash(input.ais_input_file),
         .protected_areas_file = input.protected_areas_file,
+        .protected_areas_hash =
+            input.protected_areas_file ? std::make_optional(file_fnv1a64_hash(*input.protected_areas_file)) : std::nullopt,
         .config_file = input.config_file,
         .config_hash = input.config_file ? std::make_optional(config_file_fnv1a64_hash(*input.config_file)) : std::nullopt,
         .total_rows_read = input.total_rows_read,
