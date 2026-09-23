@@ -70,6 +70,17 @@ A React and TypeScript analyst dashboard is available under `frontend/`. It conn
 
 The dashboard is a local MVP interface. It has live-refresh tracking over the backend API, but external live AIS feed ingestion still requires a data provider and remains future work. Authentication, multi-user workflow, saved analyst notes, production deployment, and protected-area polygon overlays remain future work.
 
+## Streamlit Dashboard
+
+A standalone Streamlit analyst dashboard is also available at `streamlit_app.py`. It calls the same C++ engine directly, opens with the packaged demonstration results, supports AIS and protected-area uploads, provides fleet and vessel-level review views, renders GeoJSON tracks and events, and exposes all four report formats for download.
+
+```bash
+python -m pip install -r requirements-streamlit.txt
+streamlit run streamlit_app.py
+```
+
+See [docs/streamlit_dashboard.md](docs/streamlit_dashboard.md) for engine setup, configuration, and limitations.
+
 ## Phase 8 Status
 
 Phase 8 richer AIS schema support is complete. The engine accepts optional AIS metadata columns while preserving the minimal CSV schema, JSON/GeoJSON reports carry vessel identity fields, event output uses the stable Phase 8 event vocabulary, and the dashboard can filter vessels by type when that metadata is present.

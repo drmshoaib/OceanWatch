@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
@@ -48,13 +49,19 @@ class EngineRunner:
                 f"Configured OceanWatchAI executable was not found: {self.engine_executable}"
             )
 
-        candidates = [
-            self.repo_root / "out" / "build" / "vs2026-debug" / "Debug" / "OceanWatchAI.exe",
-            self.repo_root / "out" / "build" / "ninja-debug" / "OceanWatchAI.exe",
-            self.repo_root / "build" / "OceanWatchAI.exe",
-            self.repo_root / "build" / "Debug" / "OceanWatchAI.exe",
-            self.repo_root / "build" / "OceanWatchAI",
-        ]
+        if os.name == "nt":
+            candidates = [
+                self.repo_root / "out" / "build" / "vs2026-debug" / "Debug" / "OceanWatchAI.exe",
+                self.repo_root / "out" / "build" / "ninja-debug" / "OceanWatchAI.exe",
+                self.repo_root / "build" / "OceanWatchAI.exe",
+                self.repo_root / "build" / "Debug" / "OceanWatchAI.exe",
+            ]
+        else:
+            candidates = [
+                self.repo_root / "out" / "build" / "ninja-debug" / "OceanWatchAI",
+                self.repo_root / "out" / "build" / "debug" / "OceanWatchAI",
+                self.repo_root / "build" / "OceanWatchAI",
+            ]
 
         for candidate in candidates:
             if candidate.exists():

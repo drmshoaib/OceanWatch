@@ -38,6 +38,7 @@ __pycache__/
 
 # Python/backend local state
 .venv/
+.venv-streamlit/
 backend/.venv/
 backend_data/
 backend/backend_data/
