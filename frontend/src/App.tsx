@@ -251,6 +251,7 @@ function App() {
 
   async function handleUpload(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const form = event.currentTarget;
     const aisFile = aisInputRef.current?.files?.[0];
     if (!aisFile) {
       setError("Select an AIS CSV file.");
@@ -269,7 +270,7 @@ function App() {
         scoringProfile: selectedScoringProfile,
       });
       setMessage(`Run ${response.run_id} queued.`);
-      event.currentTarget.reset();
+      form.reset();
       await refreshRuns("all", response.run_id);
       setStatusFilter("all");
     } catch (caught) {

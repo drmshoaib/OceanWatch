@@ -98,6 +98,20 @@ def test_local_dashboard_origin_is_allowed_by_cors(tmp_path):
     assert response.headers["access-control-allow-origin"] == "http://127.0.0.1:5173"
 
 
+def test_app_creates_missing_directory_for_default_sqlite_database(tmp_path, monkeypatch):
+    data_dir = tmp_path / "first-start" / "backend_data"
+    monkeypatch.setenv("OCEANWATCHAI_BACKEND_DATA_DIR", str(data_dir))
+    monkeypatch.delenv("OCEANWATCHAI_DATABASE_URL", raising=False)
+    monkeypatch.setenv("OCEANWATCHAI_DEMO_RUN_ENABLED", "0")
+
+    with TestClient(create_app()) as client:
+        response = client.get("/analysis-runs")
+
+    assert response.status_code == 200
+    assert response.json()["total_count"] == 0
+    assert (data_dir / "oceanwatch.sqlite").is_file()
+
+
 def test_demo_run_is_seeded_from_checked_in_sample_data(tmp_path):
     settings = BackendSettings(
         repo_root=REPO_ROOT,
