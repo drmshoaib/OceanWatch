@@ -18,7 +18,7 @@ from oceanwatch_backend.streamlit_support import (
 
 def test_load_report_bundle_reads_all_download_formats(tmp_path: Path):
     (tmp_path / "risk_report.csv").write_text("vessel_id,risk_score\nV-1,25\n", encoding="utf-8")
-    (tmp_path / "risk_report.md").write_text("# Report\n", encoding="utf-8")
+    (tmp_path / "risk_report.md").write_bytes(b"# Report\n")
     (tmp_path / "risk_report.json").write_text(
         json.dumps({"run_metadata": {"run_id": "run-1"}, "vessels": []}),
         encoding="utf-8",

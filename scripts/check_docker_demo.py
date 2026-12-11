@@ -7,6 +7,7 @@ from playwright.sync_api import expect, sync_playwright
 
 DEMO_DATA = Path(__file__).resolve().parents[1] / "demo_data"
 RUN_ID = "docker-smoke-upload"
+VESSEL_LABEL = "Northern Trawl (FV-OCEAN-002)"
 
 
 def main() -> None:
@@ -38,10 +39,10 @@ def main() -> None:
             "href", f"http://127.0.0.1:8000/analysis-runs/{RUN_ID}/report?format=markdown"
         )
         expect(leaderboard.get_by_role("row")).to_have_count(4)
-        leaderboard.get_by_role("cell", name="Northern Trawl", exact=True).click()
+        leaderboard.get_by_role("cell", name=VESSEL_LABEL, exact=True).click()
 
         detail = page.get_by_role("region", name="Vessel Detail")
-        expect(detail.get_by_text("Northern Trawl", exact=True)).to_be_visible()
+        expect(detail.get_by_text(VESSEL_LABEL, exact=True)).to_be_visible()
         expect(detail.locator(".explanation-block li").first).to_be_visible()
         expect(detail.locator(".event-row").first).to_be_visible()
         track_map = page.get_by_role("region", name="Track And Event Map")
