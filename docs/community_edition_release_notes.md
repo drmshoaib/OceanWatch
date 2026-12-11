@@ -10,9 +10,13 @@ Extract the source ZIP and follow the [Windows and Linux quick start](community_
 
 The accompanying `.zip.sha256` file contains the expected SHA-256 value. On Linux, run `sha256sum -c <archive>.zip.sha256` using the downloaded checksum filename. On Windows, run `Get-FileHash -Algorithm SHA256 <archive>.zip` in PowerShell and compare the result with the first field of the checksum file. Replace `<archive>` with the downloaded filename stem.
 
-## Independent installation trial
+## Verification and installation feedback
 
-Use a release candidate ZIP on a machine that has had no previous OceanWatchAI install or volumes. Follow the quick start without help. Record the archive version, operating system, Docker and Compose versions, and any step where the instructions were unclear or required a workaround.
+GitHub CI tests the extracted release ZIP on Linux. The browser check uploads the synthetic sample, inspects vessels and map evidence, and verifies the downloaded report before and after recreating the containers. Windows CI covers the native C++ tests, backend tests and frontend build. The Windows Docker Desktop walkthrough remains unverified. An independent installation trial is optional for v0.1.0.
+
+## Installation feedback
+
+To report an installation result, use the release ZIP in a fresh Compose project. Record the archive version, operating system, Docker and Compose versions, and any step that required a workaround.
 
 - Confirm the bundled run completes and shows three vessels.
 - Upload the sample with a new run ID. Select Northern Trawl, confirm that its explanation and events are visible, and inspect the track and event markers.
@@ -23,12 +27,12 @@ Send the maintainer the outcome of each step. If a step fails, give the relevant
 
 ## Maintainer release procedure
 
-GitHub CI builds a versioned release candidate ZIP from a clean Git revision, verifies the checksum, extracts it and runs the demo from the extracted files. It repeats the browser check after recreating the containers. The candidate and checksum are available as a CI artifact.
+GitHub CI builds a versioned ZIP from the checked-out commit, verifies the checksum and runs the demo from the extracted files. It checks the saved run again after recreating the containers. The archive and checksum are available as a CI artifact.
 
-Record the checkout commit, successful CI run and independent trial result in the release record. For Windows, record a Docker Desktop test with Linux containers as well as the native CI checks. Once the release checks pass, tag the tested revision `v0.1.0` and build the public files from that tag with Python 3.11 or later:
+Once CI on `main` passes, tag that exact commit `v0.1.0`. Download the archive and checksum from the successful run and verify the checksum before attaching both files to the GitHub release. Include the CI link and the scope of the platform checks in the published notes.
+
+To rebuild locally from the tag for development, use Python 3.11 or later:
 
 ```sh
 python scripts/package_community_edition.py v0.1.0 --ref v0.1.0 --output-dir /path/to/release-assets
 ```
-
-Attach both files and the release notes to the GitHub release.

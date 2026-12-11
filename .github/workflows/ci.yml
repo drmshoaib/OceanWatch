@@ -80,6 +80,8 @@ jobs:
     name: Docker demo
     runs-on: ubuntu-latest
     timeout-minutes: 18
+    env:
+      COMMUNITY_EDITION_VERSION: v0.1.0
 
     steps:
       - name: Check out repository
@@ -91,15 +93,17 @@ jobs:
           python-version: "3.11"
 
       - name: Package and extract the Community Edition
+        id: package
         run: |
           package_dir="$RUNNER_TEMP/community-edition"
-          python scripts/package_community_edition.py v0.1.0-rc.1 --ref HEAD --output-dir "$package_dir"
+          python scripts/package_community_edition.py "$COMMUNITY_EDITION_VERSION" --ref HEAD --output-dir "$package_dir"
           cd "$package_dir"
           sha256sum --check ./*.zip.sha256
           unzip -q ./*.zip
+          echo "demo_dir=$package_dir/OceanWatchAI-Community-Edition-$COMMUNITY_EDITION_VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Start demo from the extracted archive
-        working-directory: ${{ runner.temp }}/community-edition/OceanWatchAI-Community-Edition-v0.1.0-rc.1
+        working-directory: ${{ steps.package.outputs.demo_dir }}
         run: docker compose up --build --wait --wait-timeout 120
 
       - name: Install browser for smoke test
@@ -108,20 +112,20 @@ jobs:
           python -m playwright install --with-deps chromium
 
       - name: Verify the analyst workflow
-        working-directory: ${{ runner.temp }}/community-edition/OceanWatchAI-Community-Edition-v0.1.0-rc.1
+        working-directory: ${{ steps.package.outputs.demo_dir }}
         run: python scripts/check_docker_demo.py "$RUNNER_TEMP/oceanwatch-smoke-report.md"
 
       - name: Recreate containers and verify the saved run
-        working-directory: ${{ runner.temp }}/community-edition/OceanWatchAI-Community-Edition-v0.1.0-rc.1
+        working-directory: ${{ steps.package.outputs.demo_dir }}
         run: |
           docker compose down
           docker compose up --wait --wait-timeout 120
           python scripts/check_docker_demo.py "$RUNNER_TEMP/oceanwatch-smoke-report.md" --after-restart
 
-      - name: Save the verified release candidate
+      - name: Save the verified Community Edition archive
         uses: actions/upload-artifact@v4
         with:
-          name: OceanWatchAI-Community-Edition-v0.1.0-rc.1
+          name: OceanWatchAI-Community-Edition-${{ env.COMMUNITY_EDITION_VERSION }}
           path: |
             ${{ runner.temp }}/community-edition/*.zip
             ${{ runner.temp }}/community-edition/*.zip.sha256
@@ -129,16 +133,18 @@ jobs:
 
       - name: Show service logs on failure
         if: failure()
+        env:
+          DEMO_DIR: ${{ steps.package.outputs.demo_dir }}
         run: |
-          demo_dir="$RUNNER_TEMP/community-edition/OceanWatchAI-Community-Edition-v0.1.0-rc.1"
-          if [ -f "$demo_dir/docker-compose.yml" ]; then
-            docker compose --project-directory "$demo_dir" logs --no-color
+          if [ -n "$DEMO_DIR" ] && [ -f "$DEMO_DIR/docker-compose.yml" ]; then
+            docker compose --project-directory "$DEMO_DIR" logs --no-color
           fi
 
       - name: Stop demo stack
         if: always()
+        env:
+          DEMO_DIR: ${{ steps.package.outputs.demo_dir }}
         run: |
-          demo_dir="$RUNNER_TEMP/community-edition/OceanWatchAI-Community-Edition-v0.1.0-rc.1"
-          if [ -f "$demo_dir/docker-compose.yml" ]; then
-            docker compose --project-directory "$demo_dir" down --volumes
+          if [ -n "$DEMO_DIR" ] && [ -f "$DEMO_DIR/docker-compose.yml" ]; then
+            docker compose --project-directory "$DEMO_DIR" down --volumes
           fi

@@ -10,17 +10,15 @@ The product uses the C++20 engine, FastAPI backend and React dashboard. Docker C
 
 **Status: complete for the automated baseline.** PR #1 fixed SQLite startup on a fresh checkout and added a clean Docker browser check. On the merged `main` commit `7b881c6`, Ubuntu and Windows each passed 137 C++ tests, 23 backend tests and the React build. A fresh Ubuntu runner built the Docker stack, checked the seeded demo, uploaded the synthetic sample, ranked three vessels, displayed map evidence and downloaded a report for the new run. [Main CI run](https://github.com/drmshoaib/OceanWatch/actions/runs/48893961595)
 
-The [demo walkthrough](demo_script.md) and the [CI workflow](.github/workflows/ci.yml) record the tested path. The July MVP checklist describes how the engine, persistence, scoring profiles, dashboard and reporting were built. This roadmap uses the November release phases to track the next work. The independent installation trial belongs to Phase 1.
+The [demo walkthrough](demo_script.md) and the [CI workflow](.github/workflows/ci.yml) record the tested path. The July MVP checklist describes how the engine, persistence, scoring profiles, dashboard and reporting were built. This roadmap uses the November release phases to track the next work.
 
 ## Phase 1 · Release the Community Edition · v0.1.0
 
-**Current phase.** The [Windows and Linux quick start](docs/community_edition_quickstart.md) covers the sample workflow, formats, warnings and local storage. The [release procedure](docs/community_edition_release_notes.md) covers packaging, checksums and the independent trial.
+The [Windows and Linux quick start](docs/community_edition_quickstart.md) covers the sample workflow, formats, warnings and local storage. The [release procedure](docs/community_edition_release_notes.md) covers packaging, verification and checksums.
 
-1. Verify the versioned archive on Linux. Check first startup, upload, map evidence and export. Recreate the stack and reopen the same run and report.
-2. Have someone unfamiliar with the project follow the quick start on Windows with Docker Desktop. Record the outcome in the Community Edition milestone and repeat any steps affected by fixes.
-3. Publish `v0.1.0` after the independent trial and release checks pass.
+For `v0.1.0`, the release decision uses the automated install from the extracted archive on Linux and the native Windows CI checks. The independent user trial is optional for this release. A full Windows Docker Desktop walkthrough remains unverified.
 
-**Completion check.** An independent user can install the Community Edition, analyse the bundled sample, inspect the ranked vessels and map, and export an explainable report without assistance or a paid service.
+**Completion check.** The final archive passes the Linux walkthrough from fresh install through upload, map review and report export. Recreating the containers preserves the run and its report. The Windows build and test jobs pass. The verified archive and checksum are published with the [v0.1.0 release](https://github.com/drmshoaib/OceanWatch/releases/tag/v0.1.0).
 
 ## Phase 2 · Validate real AIS ingestion and benchmark the baseline · v0.2
 

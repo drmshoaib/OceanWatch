@@ -2,6 +2,8 @@
 
 Run OceanWatchAI locally on Windows or Linux with Docker Compose. The sample workflow uses synthetic AIS tracks and protected areas. You can upload the sample, review three ranked vessels and export an evidence report. OceanWatchAI runs the analysis on your machine without an account or a paid analysis service.
 
+The release archive is exercised end to end on Linux. Windows CI covers the native engine, backend tests and frontend build. The Windows Docker Desktop walkthrough is documented and remains unverified.
+
 ## 1. Install the prerequisites
 
 - **Windows:** install and start [Docker Desktop for Windows](https://docs.docker.com/desktop/setup/install/windows-install/) with the WSL 2 backend and Linux containers. Run the commands below in PowerShell. [Docker Desktop has separate licence terms](https://docs.docker.com/subscription-billing/desktop-license/).
@@ -70,4 +72,4 @@ Reopen the dashboard and select the uploaded run in **Run History**. Confirm tha
 | Tracks appear over a blank map | The background tiles load from OpenStreetMap. Check internet access for the basemap. Track lines and event data come from the local analysis. |
 | A completed run is missing after a restart | Use the same checkout and Compose project name. Open **All** in the run-status filter. If the volumes were deleted, download the reports again from a new analysis. |
 
-If you are trying a release candidate, follow this guide without assistance and send the maintainer the results using the [installation trial checklist](community_edition_release_notes.md#independent-installation-trial).
+If you try the Windows walkthrough, you can share the result using the [installation feedback checklist](community_edition_release_notes.md#installation-feedback).
