@@ -30,7 +30,7 @@ services:
       database:
         condition: service_healthy
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     volumes:
       - oceanwatch-backend-data:/data/backend_data
 
@@ -44,7 +44,7 @@ services:
     depends_on:
       - backend
     ports:
-      - "5173:80"
+      - "127.0.0.1:5173:80"
 
   runner:
     image: oceanwatchai-backend:local
