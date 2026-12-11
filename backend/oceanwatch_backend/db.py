@@ -19,6 +19,7 @@ from sqlalchemy import (
     select,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
+from sqlalchemy.util import asbool
 
 
 class Base(DeclarativeBase):
@@ -127,6 +128,14 @@ class AnalysisDatabase:
         self.engine = create_engine(database_url, future=True, connect_args=connect_args)
 
     def create_schema(self) -> None:
+        url = self.engine.url
+        if (
+            url.get_backend_name() == "sqlite"
+            and url.database
+            and url.database != ":memory:"
+            and not asbool(url.query.get("uri", False))
+        ):
+            Path(url.database).parent.mkdir(parents=True, exist_ok=True)
         Base.metadata.create_all(self.engine)
 
     @contextmanager
