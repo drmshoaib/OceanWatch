@@ -85,13 +85,22 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Start demo stack
-        run: docker compose up --build --wait --wait-timeout 120
-
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+
+      - name: Package and extract the Community Edition
+        run: |
+          package_dir="$RUNNER_TEMP/community-edition"
+          python scripts/package_community_edition.py v0.1.0-rc.1 --ref HEAD --output-dir "$package_dir"
+          cd "$package_dir"
+          sha256sum --check ./*.zip.sha256
+          unzip -q ./*.zip
+
+      - name: Start demo from the extracted archive
+        working-directory: ${{ runner.temp }}/community-edition/OceanWatchAI-Community-Edition-v0.1.0-rc.1
+        run: docker compose up --build --wait --wait-timeout 120
 
       - name: Install browser for smoke test
         run: |
@@ -99,12 +108,37 @@ jobs:
           python -m playwright install --with-deps chromium
 
       - name: Verify the analyst workflow
-        run: python scripts/check_docker_demo.py
+        working-directory: ${{ runner.temp }}/community-edition/OceanWatchAI-Community-Edition-v0.1.0-rc.1
+        run: python scripts/check_docker_demo.py "$RUNNER_TEMP/oceanwatch-smoke-report.md"
+
+      - name: Recreate containers and verify the saved run
+        working-directory: ${{ runner.temp }}/community-edition/OceanWatchAI-Community-Edition-v0.1.0-rc.1
+        run: |
+          docker compose down
+          docker compose up --wait --wait-timeout 120
+          python scripts/check_docker_demo.py "$RUNNER_TEMP/oceanwatch-smoke-report.md" --after-restart
+
+      - name: Save the verified release candidate
+        uses: actions/upload-artifact@v4
+        with:
+          name: OceanWatchAI-Community-Edition-v0.1.0-rc.1
+          path: |
+            ${{ runner.temp }}/community-edition/*.zip
+            ${{ runner.temp }}/community-edition/*.zip.sha256
+          if-no-files-found: error
 
       - name: Show service logs on failure
         if: failure()
-        run: docker compose logs --no-color
+        run: |
+          demo_dir="$RUNNER_TEMP/community-edition/OceanWatchAI-Community-Edition-v0.1.0-rc.1"
+          if [ -f "$demo_dir/docker-compose.yml" ]; then
+            docker compose --project-directory "$demo_dir" logs --no-color
+          fi
 
       - name: Stop demo stack
         if: always()
-        run: docker compose down --volumes
+        run: |
+          demo_dir="$RUNNER_TEMP/community-edition/OceanWatchAI-Community-Edition-v0.1.0-rc.1"
+          if [ -f "$demo_dir/docker-compose.yml" ]; then
+            docker compose --project-directory "$demo_dir" down --volumes
+          fi

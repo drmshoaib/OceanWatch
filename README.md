@@ -10,6 +10,8 @@ OceanWatchAI is a maritime intelligence MVP that analyses AIS vessel trajectory 
 
 The project focuses on transparent data engineering and deterministic scoring rather than black-box prediction. It ingests AIS CSV files, groups records into vessel tracks, computes configurable movement features, evaluates configurable rule-based risk indicators, optionally checks proximity to protected areas defined as CSV circles or GeoJSON Polygon/MultiPolygon boundaries, and writes CSV, Markdown, JSON, and GeoJSON outputs suitable for review, backend integration, or dashboard visualisation.
 
+Start with the [Community Edition quick start](docs/community_edition_quickstart.md) to install the local Docker Compose stack on Windows or Linux and analyse the bundled sample.
+
 ## Why This Matters
 
 Illegal, unreported, and unregulated fishing damages marine ecosystems, undermines legitimate fishing economies, and makes enforcement harder for coastal authorities. AIS trajectory analysis cannot prove illegal activity on its own, but it can help triage vessels for further review by highlighting suspicious movement patterns such as long AIS gaps, slow repeated turning, unusual route behaviour, or activity near protected areas.
@@ -347,7 +349,9 @@ C++ is a good fit for this prototype because maritime trajectory analysis can be
 
 ## Docker MVP Demo
 
-The fastest way to review the full MVP is the packaged Docker stack:
+The [Community Edition quick start](docs/community_edition_quickstart.md) covers installation on Windows and Linux, the sample analysis, report downloads and run history. The [release notes](docs/community_edition_release_notes.md) describe the package and its scope. See the [roadmap](ROADMAP.md) for release milestones.
+
+Start the Docker stack from the repository or extracted source archive:
 
 ```powershell
 docker compose up --build
