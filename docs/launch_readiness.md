@@ -14,7 +14,7 @@ The released Community Edition v0.1.0 has an automated clean-install test. The p
 ## Evidence needed before taking real customer data
 
 1. Run Phase 2 with a permitted historical AIS source, representative volume and documented licence. Record input hashes, malformed-row counts, throughput, peak memory and repeatability. Establish which scoring statements the data supports.
-2. Restore a matched database dump and run-volume archive on a separate host. Measure the recovery time and confirm report hashes.
+2. Repeat the CI backup-and-restore procedure on a separate host with the planned backup storage. Measure the recovery time and confirm report hashes.
 3. Deploy under the chosen domain and verify certificate issuance, renewal, monitoring, backup schedule and access revocation. Review the privacy notice, retention period, security contact and data-processing terms for the intended customers.
 4. Test capacity and upload policy against expected customer files. Set service limits and a support procedure from those measurements.
 

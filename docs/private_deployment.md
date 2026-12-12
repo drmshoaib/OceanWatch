@@ -19,7 +19,7 @@ cp .env.production.example .env.production
 mkdir -p deploy/secrets
 chmod 700 deploy/secrets
 python3 -c 'import pathlib,secrets; p=pathlib.Path("deploy/secrets/postgres_password"); p.write_text(secrets.token_urlsafe(48)+"\n"); p.chmod(0o600)'
-docker run --rm -it caddy:2.10-alpine caddy hash-password
+docker run --rm -it caddy:2.11.9-alpine caddy hash-password
 ```
 
 The final command prompts for the operator password and prints its hash. Save `operator <hash>` in `deploy/secrets/users.caddy`, one account per line, then set file mode `600`. Caddy accepts hashed passwords in its [basic authentication directive](https://caddyserver.com/docs/caddyfile/directives/basic_auth), and its [password command](https://caddyserver.com/docs/command-line#caddy-hash-password) reads the password from a terminal without echoing it. The password file and `.env.production` are excluded from Git and the Docker build context. Check them before copying or packaging the repository. Keep a separate copy of the database password for restoration.
@@ -36,7 +36,20 @@ Open `https://<your-domain>/` and sign in. The gateway protects the dashboard, A
 
 Check services and logs with `docker compose --env-file .env.production -f docker-compose.production.yml ps` and the same prefix followed by `logs --tail=100 backend worker gateway database`. Treat logs as operational data because engine diagnostics can contain input-derived text. Rotate the gateway password by replacing its hash in `users.caddy` and restarting the gateway. Caddy manages certificate renewal in the `caddy-data` volume.
 
-Back up PostgreSQL and the run volume as one consistent pair. Stop `backend` and `worker` first, then use `pg_dump -Fc` from the database container and archive `/data/backend_data` from a temporary backend container. Restart both services after the backup. Store the dump, volume archive, `.env.production` and secret files in restricted, encrypted backup storage. A restore needs the same database password and matching run volume. Rehearse restoration on a separate host before relying on the backup. `docker compose down --volumes` destroys the live database, reports and Caddy certificate state.
+Back up PostgreSQL and the run volume as one consistent pair. The script stops the API and worker during the snapshot and restarts them when it finishes. Use a new backup directory each time.
+
+```bash
+bash scripts/backup_private_deployment.sh /secure/backups/oceanwatch-2026-12-12
+```
+
+Store the dump, volume archive, `.env.production` and secret files in restricted, encrypted backup storage. A restore needs the same database password and matching run volume. On a separate host with a fresh Compose project and the matching configuration, run:
+
+```bash
+bash scripts/restore_private_deployment.sh /secure/backups/oceanwatch-2026-12-12
+docker compose --env-file .env.production -f docker-compose.production.yml up -d --wait
+```
+
+The restore script checks backup hashes and refuses a database or run volume that already contains data. The CI job exercises the restore into a separate Compose project. `docker compose down --volumes` destroys the live database, reports and Caddy certificate state.
 
 Run updates against a tested commit. Keep a database dump and run-volume archive before updating images or code. The schema currently uses the initial Alembic revision; any future schema change must include and test a migration. Monitor disk usage, failed runs, container restarts and certificate renewal. Set host-level backup and monitoring schedules according to the organisation's retention policy.
 

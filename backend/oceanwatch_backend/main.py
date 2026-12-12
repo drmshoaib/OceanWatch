@@ -373,6 +373,8 @@ def _validate_uploads(uploads: tuple[UploadFile | None, ...], limit: int) -> Non
     for upload in uploads:
         if upload is None:
             continue
+        if not upload.filename or len(upload.filename) > 255:
+            raise HTTPException(status_code=400, detail="Upload filename is missing or too long")
         if upload.size == 0:
             raise HTTPException(status_code=400, detail=f"File '{upload.filename}' is empty")
         total += upload.size or 0
@@ -490,11 +492,20 @@ def _execute_analysis(
         }
         if result.return_code != 0:
             raise RuntimeError(f"OceanWatchAI exited with code {result.return_code}: {engine['stderr']}")
-        if any(not path.is_file() for path in output_paths.values()):
+        if any(not path.is_file() or path.stat().st_size == 0 for path in output_paths.values()):
             raise RuntimeError("OceanWatchAI did not produce all report formats")
         json_report = store.load_json_report(run_id)
         geojson_report = store.load_geojson(run_id)
-        if not isinstance(json_report, dict) or not isinstance(geojson_report, dict):
+        if (
+            not isinstance(json_report, dict)
+            or not isinstance(json_report.get("summary"), dict)
+            or not isinstance(json_report.get("vessels"), list)
+            or not isinstance(json_report.get("events"), list)
+            or not isinstance(json_report.get("warnings"), list)
+            or not isinstance(geojson_report, dict)
+            or geojson_report.get("type") != "FeatureCollection"
+            or not isinstance(geojson_report.get("features"), list)
+        ):
             raise RuntimeError("OceanWatchAI produced an invalid report")
         metadata = {
             **store.load_metadata(run_id), "status": "completed", "updated_at": utc_now(),

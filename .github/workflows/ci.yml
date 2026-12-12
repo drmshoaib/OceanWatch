@@ -43,7 +43,7 @@ jobs:
       - name: Set up Node
         uses: actions/setup-node@v4
         with:
-          node-version: "22"
+          node-version: "24"
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 
@@ -171,7 +171,7 @@ jobs:
           secret_dir.mkdir(parents=True, exist_ok=True)
           (secret_dir / "postgres_password").write_text(secrets.token_urlsafe(32) + "\n", encoding="utf-8")
           hashed = subprocess.check_output(
-              ["docker", "run", "--rm", "caddy:2.10-alpine", "caddy", "hash-password", "--plaintext", "pilot-test-password"],
+              ["docker", "run", "--rm", "caddy:2.11.9-alpine", "caddy", "hash-password", "--plaintext", "pilot-test-password"],
               text=True,
           ).strip()
           (secret_dir / "users.caddy").write_text(f"pilot {hashed}\n", encoding="utf-8")
@@ -204,10 +204,22 @@ jobs:
           docker compose --env-file .env.production -f docker-compose.production.yml up --wait --wait-timeout 180
           python scripts/check_private_deployment.py "$RUNNER_TEMP/private-smoke-report.md" --after-restart
 
+      - name: Back up and restore into a fresh Compose project
+        run: |
+          bash scripts/backup_private_deployment.sh "$RUNNER_TEMP/private-backup"
+          docker compose --env-file .env.production -f docker-compose.production.yml down
+          COMPOSE_PROJECT_NAME=oceanwatch-restore bash scripts/restore_private_deployment.sh "$RUNNER_TEMP/private-backup"
+          COMPOSE_PROJECT_NAME=oceanwatch-restore docker compose --env-file .env.production -f docker-compose.production.yml up --wait --wait-timeout 180
+          python scripts/check_private_deployment.py "$RUNNER_TEMP/private-smoke-report.md" --after-restart
+
       - name: Show service logs on failure
         if: failure()
-        run: docker compose --env-file .env.production -f docker-compose.production.yml logs --no-color
+        run: |
+          docker compose --env-file .env.production -f docker-compose.production.yml logs --no-color
+          COMPOSE_PROJECT_NAME=oceanwatch-restore docker compose --env-file .env.production -f docker-compose.production.yml logs --no-color
 
       - name: Stop private stack
         if: always()
-        run: docker compose --env-file .env.production -f docker-compose.production.yml down --volumes
+        run: |
+          COMPOSE_PROJECT_NAME=oceanwatch-restore docker compose --env-file .env.production -f docker-compose.production.yml down --volumes
+          docker compose --env-file .env.production -f docker-compose.production.yml down --volumes

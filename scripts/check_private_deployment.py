@@ -10,6 +10,7 @@ import ssl
 import urllib.error
 import urllib.request
 from pathlib import Path
+from urllib.parse import urlparse
 
 from playwright.sync_api import expect, sync_playwright
 
@@ -47,6 +48,8 @@ def check(report_path: Path, *, after_restart: bool) -> None:
             http_credentials={"username": "pilot", "password": os.environ["OCEANWATCH_SMOKE_PASSWORD"]},
         )
         page = context.new_page()
+        external_requests: list[str] = []
+        page.on("request", lambda request: external_requests.append(request.url) if urlparse(request.url).hostname not in {"localhost", None} else None)
         page.goto(BASE + "/")
         expect(page.get_by_role("heading", name="Analyst Dashboard")).to_be_visible()
         upload = page.get_by_role("region", name="New Analysis Run")
@@ -62,6 +65,11 @@ def check(report_path: Path, *, after_restart: bool) -> None:
         expect(row.get_by_text("Completed", exact=True)).to_be_visible(timeout=120_000)
         row.get_by_role("cell", name=RUN_ID, exact=True).click()
         leaderboard = page.get_by_role("region", name="Risk Leaderboard")
+        expect(leaderboard.get_by_role("row")).to_have_count(4)
+        leaderboard.get_by_role("cell", name="Northern Trawl (FV-OCEAN-002)", exact=True).click()
+        track_map = page.get_by_role("region", name="Track And Event Map")
+        expect(track_map.locator(".leaflet-overlay-pane path").first).to_be_visible()
+        expect(track_map.locator(".event-marker").first).to_be_visible()
         link = leaderboard.get_by_role("link", name="Markdown")
         expect(link).to_have_attribute("href", f"/api/analysis-runs/{RUN_ID}/report?format=markdown")
         with page.expect_download() as download:
@@ -72,6 +80,7 @@ def check(report_path: Path, *, after_restart: bool) -> None:
             assert report == report_path.read_bytes()
         else:
             report_path.write_bytes(report)
+        assert external_requests == [], external_requests
         browser.close()
 
 

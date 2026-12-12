@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import signal
 import time
 
 from sqlalchemy import text
@@ -53,13 +54,22 @@ def run_forever() -> None:
     store = RunStore(settings.data_dir)
     runner = EngineRunner(settings.repo_root, settings.engine_executable)
 
+    stop_requested = False
+
+    def request_stop(_signal: int, _frame: object) -> None:
+        nonlocal stop_requested
+        stop_requested = True
+
+    signal.signal(signal.SIGTERM, request_stop)
+    signal.signal(signal.SIGINT, request_stop)
+
     # A session advisory lock makes recovery safe across container restarts.
     with database.engine.connect() as connection:
         if not connection.scalar(text("SELECT pg_try_advisory_lock(:lock_id)"), {"lock_id": LOCK_ID}):
             raise RuntimeError("Another OceanWatch worker owns this deployment")
         recovered = repository.recover_interrupted_runs()
         LOGGER.info("Recovered %s interrupted runs", recovered)
-        while True:
+        while not stop_requested:
             if not run_next(repository, store, runner):
                 time.sleep(2)
 
