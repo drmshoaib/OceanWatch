@@ -63,9 +63,12 @@ def check(report_path: Path, *, after_restart: bool) -> None:
         history = page.get_by_role("region", name="Run History")
         row = history.get_by_role("row").filter(has_text=RUN_ID)
         expect(row.get_by_text("Completed", exact=True)).to_be_visible(timeout=120_000)
+        vessel_status, vessel_body = gateway_get(f"/api/analysis-runs/{RUN_ID}/vessels", authenticated=True)
+        assert vessel_status == 200, (vessel_status, vessel_body)
+        assert json.loads(vessel_body)["vessel_count"] == 3, vessel_body
         row.get_by_role("cell", name=RUN_ID, exact=True).click()
         leaderboard = page.get_by_role("region", name="Risk Leaderboard")
-        expect(leaderboard.get_by_role("row")).to_have_count(4)
+        expect(leaderboard.get_by_role("row")).to_have_count(4, timeout=30_000)
         leaderboard.get_by_role("cell", name="Northern Trawl (FV-OCEAN-002)", exact=True).click()
         track_map = page.get_by_role("region", name="Track And Event Map")
         expect(track_map.locator(".leaflet-overlay-pane path").first).to_be_visible()

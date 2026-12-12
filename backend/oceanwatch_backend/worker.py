@@ -17,6 +17,7 @@ from .storage import RunStore
 
 LOGGER = logging.getLogger(__name__)
 LOCK_ID = 6724529264061481
+MAX_ATTEMPTS = 3
 
 
 def run_next(repository: AnalysisRepository, store: RunStore, runner: EngineRunner) -> bool:
@@ -32,11 +33,25 @@ def run_next(repository: AnalysisRepository, store: RunStore, runner: EngineRunn
     ) if path.is_file()), None)
     config_path = upload_dir / "config.json"
     try:
+        metadata = store.load_metadata(run_id)
+        attempts = int(metadata.get("attempt_count", 0))
+        if attempts >= MAX_ATTEMPTS:
+            raise RuntimeError("Analysis stopped after three interrupted attempts")
+        store.update_run(run_id, attempt_count=attempts + 1)
         if not ais_path.is_file() or not config_path.is_file():
             raise FileNotFoundError("Staged input files are missing")
+        run_status = repository.load_run_status(run_id)
+        if run_status is None:
+            raise LookupError("Queued run is missing from the database")
+        if run_status["inputs"].get("protected_areas_file") and protected_path is None:
+            raise FileNotFoundError("Staged protected-area file is missing")
         _execute_analysis(store, runner, repository, run_id, ais_path, protected_path, config_path)
     except Exception as exc:
         LOGGER.exception("Run %s failed outside the engine", run_id)
+        try:
+            store.update_run(run_id, status="failed", error=str(exc)[:8000])
+        except Exception:
+            LOGGER.exception("Could not update run %s metadata on disk", run_id)
         repository.fail_run(run_id, str(exc))
     return True
 

@@ -1,6 +1,6 @@
 # OceanWatchAI development roadmap
 
-Updated 11 December 2026. This is the working plan for the Community Edition and subsequent releases, based on the direction agreed on 14 November 2026.
+Updated 12 December 2026. This is the working plan for the Community Edition and subsequent releases, based on the direction agreed on 14 November 2026.
 
 OceanWatchAI is an MIT-licensed maritime analysis tool for conservation, research and public-interest monitoring. An analyst uploads historical AIS data and, optionally, protected-area boundaries. The software ranks vessels for review, shows the tracks and events behind each score, and exports a report with the inputs and scoring configuration. Risk scores guide human review. Data licences apply separately from the software licence.
 
@@ -19,6 +19,10 @@ The [Windows and Linux quick start](docs/community_edition_quickstart.md) covers
 For `v0.1.0`, the release decision uses the automated install from the extracted archive on Linux and the native Windows CI checks. The independent user trial is optional for this release. A full Windows Docker Desktop walkthrough remains unverified.
 
 **Completion check.** The final archive passes the Linux walkthrough from fresh install through upload, map review and report export. Recreating the containers preserves the run and its report. The Windows build and test jobs pass. The verified archive and checksum are published with the [v0.1.0 release](https://github.com/drmshoaib/OceanWatch/releases/tag/v0.1.0).
+
+## Private deployment track
+
+A separate [single-organisation deployment](docs/private_deployment.md) adds HTTPS password access, bounded uploads, a PostgreSQL-backed worker, restart recovery and matched backups. It can support a controlled private installation while the analytical and operational release checks below proceed. The [launch readiness record](docs/launch_readiness.md) identifies the evidence required before accepting customer data. This track does not change the Phase 2 and Phase 3 tests for the scoring method or the Phase 5 public-demo scope.
 
 ## Phase 2 · Validate real AIS ingestion and benchmark the baseline · v0.2
 

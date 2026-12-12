@@ -431,6 +431,48 @@ def test_worker_recovers_and_finishes_interrupted_run(tmp_path):
     assert not run_next(repository, store, runner)
 
 
+def test_worker_rejects_missing_optional_input(tmp_path):
+    settings = BackendSettings(
+        repo_root=REPO_ROOT,
+        data_dir=tmp_path / "runs",
+        database_url=f"sqlite:///{(tmp_path / 'test.sqlite').as_posix()}",
+        demo_run_enabled=False,
+        execution_mode="worker",
+    )
+    runner = FakeRunner(REPO_ROOT)
+    store = RunStore(settings.data_dir)
+    client = TestClient(create_app(settings=settings, store=store, runner=runner))
+    assert post_sample_run(client, "missing-area").status_code == 202
+    (store.uploads_dir("missing-area") / "protected_areas.geojson").unlink()
+
+    assert run_next(client.app.state.repository, store, runner)
+    status = client.get("/analysis-runs/missing-area").json()
+    assert status["status"] == "failed"
+    assert "protected-area" in status["error"]
+    assert runner.requests == []
+
+
+def test_worker_stops_retrying_after_repeated_process_interruptions(tmp_path):
+    settings = BackendSettings(
+        repo_root=REPO_ROOT,
+        data_dir=tmp_path / "runs",
+        database_url=f"sqlite:///{(tmp_path / 'test.sqlite').as_posix()}",
+        demo_run_enabled=False,
+        execution_mode="worker",
+    )
+    runner = FakeRunner(REPO_ROOT)
+    store = RunStore(settings.data_dir)
+    client = TestClient(create_app(settings=settings, store=store, runner=runner))
+    assert post_sample_run(client, "repeated-interruption").status_code == 202
+    store.update_run("repeated-interruption", attempt_count=3)
+
+    assert run_next(client.app.state.repository, store, runner)
+    status = client.get("/analysis-runs/repeated-interruption").json()
+    assert status["status"] == "failed"
+    assert "three interrupted attempts" in status["error"]
+    assert runner.requests == []
+
+
 def test_upload_limit_and_origin_are_checked_before_run_reservation(tmp_path):
     client, _, store = make_client(tmp_path)
     settings = replace(
@@ -452,6 +494,14 @@ def test_upload_limit_and_origin_are_checked_before_run_reservation(tmp_path):
         )
     assert rejected_origin.status_code == 403
     assert not store.run_dir("bad-origin").exists()
+
+    with (REPO_ROOT / "data" / "sample" / "sample_ais.csv").open("rb") as source:
+        missing_origin = limited.post(
+            "/analysis-runs", data={"run_id": "missing-origin"},
+            files={"ais_file": ("sample.csv", source, "text/csv")},
+        )
+    assert missing_origin.status_code == 403
+    assert not store.run_dir("missing-origin").exists()
 
     with (REPO_ROOT / "data" / "sample" / "sample_ais.csv").open("rb") as source:
         too_large = limited.post(

@@ -300,7 +300,7 @@ function App() {
             title="Toggle live refresh"
           >
             <Radio aria-hidden="true" size={16} />
-            <span>{liveMode ? "Live tracking" : "Live paused"}</span>
+            <span>{liveMode ? "Auto-refresh" : "Refresh paused"}</span>
           </button>
           <span>{lastLiveRefresh ? `Updated ${formatClock(lastLiveRefresh)}` : "Waiting for data"}</span>
         </div>
@@ -351,7 +351,11 @@ function App() {
               <span>{uploading ? "Uploading" : "Run Analysis"}</span>
             </button>
           </form>
-          <p className="demo-note">Default sample AIS data loads automatically; uploaded config JSON overrides the selected profile.</p>
+          <p className="demo-note">
+            {import.meta.env.VITE_OCEANWATCH_PRIVATE_DEPLOYMENT === "1"
+              ? "Upload historical AIS data to start an analysis. Runs are saved for this organisation."
+              : "Default sample AIS data loads automatically; uploaded config JSON overrides the selected profile."}
+          </p>
           <p className="disclaimer">Risk triage only. Outputs require analyst review and are not legal determinations.</p>
         </section>
 

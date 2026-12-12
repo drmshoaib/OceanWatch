@@ -75,6 +75,7 @@ services:
       args:
         VITE_OCEANWATCH_API_BASE: /api
         VITE_OCEANWATCH_EXTERNAL_TILES: "0"
+        VITE_OCEANWATCH_PRIVATE_DEPLOYMENT: "1"
     restart: unless-stopped
     depends_on:
       backend:

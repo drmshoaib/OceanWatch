@@ -140,10 +140,10 @@ def create_app(
     ) -> RunCreatedResponse:
         if active_settings.trusted_origin:
             origin = request.headers.get("origin")
-            if origin and origin != active_settings.trusted_origin:
-                raise HTTPException(status_code=403, detail="Upload origin is not allowed")
             referer = request.headers.get("referer")
-            if referer and not referer.startswith(active_settings.trusted_origin + "/"):
+            if (origin and origin != active_settings.trusted_origin) or (
+                not origin and (not referer or not referer.startswith(active_settings.trusted_origin + "/"))
+            ) or (referer and not referer.startswith(active_settings.trusted_origin + "/")):
                 raise HTTPException(status_code=403, detail="Upload origin is not allowed")
         analysis_run_id = _normalise_run_id(run_id)
         _safe_suffix(ais_file, {".csv"})

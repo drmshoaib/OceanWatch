@@ -30,7 +30,9 @@ docker compose --env-file .env.production -f docker-compose.production.yml confi
 docker compose --env-file .env.production -f docker-compose.production.yml up -d --build --wait
 ```
 
-Open `https://<your-domain>/` and sign in. The gateway protects the dashboard, API and report downloads. The backend and database have no host ports. The maximum request body is 70 MB at Caddy; the API permits at most 64 MiB of uploaded files per run. Analysis runs use a 120-second engine timeout. The worker runs one analysis at a time. A restarted worker requeues interrupted analyses and runs them again using the saved input files. The report records input and configuration hashes for review.
+Open `https://<your-domain>/` and sign in. The gateway protects the dashboard, API and report downloads. The backend and database have no host ports. The maximum request body is 70 MB at Caddy; the API permits at most 64 MiB of uploaded files per run. Analysis runs use a 120-second engine timeout. The worker runs one analysis at a time. A restarted worker requeues interrupted analyses and runs them again using the saved input files. After three interrupted attempts, the run is marked failed for operator review. The report records input and configuration hashes for review.
+
+The private API requires the configured public origin on uploads. Browser uploads supply this header. API scripts should set `Origin: https://<your-domain>` and authenticate through the gateway.
 
 ## Operations
 
