@@ -8,6 +8,7 @@ import json
 import resource
 import subprocess
 import time
+from collections import Counter
 from pathlib import Path
 
 
@@ -49,6 +50,9 @@ def benchmark(engine: Path, ais: Path, config: Path, output_dir: Path, manifest_
             "child_peak_rss_kib_upper_bound": resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss,
             "payload_sha256": payload_hash(report),
             "summary": report["summary"],
+            "warning_codes": dict(sorted(Counter(str(item.get("code", "unknown")) for item in report["warnings"]).items())),
+            "event_types": dict(sorted(Counter(str(item.get("event_type", "unknown")) for item in report["events"]).items())),
+            "risk_bands": dict(sorted(Counter(str(item.get("risk_band", "unknown")) for item in report["vessels"]).items())),
             "report_bytes": {path.name: path.stat().st_size for path in run_dir.iterdir()},
         })
     if results[0]["payload_sha256"] != results[1]["payload_sha256"]:
