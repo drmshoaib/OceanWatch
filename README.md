@@ -12,6 +12,8 @@ The project focuses on transparent data engineering and deterministic scoring ra
 
 Start with the [Community Edition quick start](docs/community_edition_quickstart.md) to install the local Docker Compose stack on Windows or Linux and analyse the bundled sample.
 
+For a single-organisation HTTPS installation, use the separate [private deployment runbook](docs/private_deployment.md). Its release conditions and remaining evidence are recorded in [launch readiness](docs/launch_readiness.md).
+
 ## Why This Matters
 
 Illegal, unreported, and unregulated fishing damages marine ecosystems, undermines legitimate fishing economies, and makes enforcement harder for coastal authorities. AIS trajectory analysis cannot prove illegal activity on its own, but it can help triage vessels for further review by highlighting suspicious movement patterns such as long AIS gaps, slow repeated turning, unusual route behaviour, or activity near protected areas.
@@ -58,19 +60,19 @@ Phase 3 event evidence is complete for the CLI engine. Markdown, JSON, and GeoJS
 
 ## Backend Service Status
 
-A FastAPI backend foundation is available under `backend/`. It accepts AIS CSV uploads, optional protected-area and config uploads, calls the existing C++ executable, stores run folders locally, persists structured run data through SQLAlchemy, and exposes run status, vessel leaderboard, vessel detail, and report-download endpoints. PostgreSQL/PostGIS, durable job queues, and authentication remain future work.
+A FastAPI backend is available under `backend/`. It accepts bounded AIS CSV uploads, optional protected-area and config uploads, calls the C++ executable, stores run folders locally, persists structured run data through SQLAlchemy, and exposes run status, vessel leaderboard, vessel detail, and report-download endpoints. The local edition executes runs in FastAPI background tasks. The private Compose deployment uses PostgreSQL, a separate worker and gateway password access. PostGIS spatial queries remain future work.
 
 ## Persistence Status
 
 The backend now includes a SQLAlchemy persistence foundation. SQLite is the default local database, with `OCEANWATCHAI_DATABASE_URL` available for PostgreSQL-compatible deployments later. Completed analysis runs persist run metadata, uploaded-file records, generated-report records, vessel payloads, event payloads, warnings, and GeoJSON map features so run history, status, leaderboard, and vessel-detail endpoints can reopen completed runs from the database.
 
-Alembic migration scaffolding is available for the initial backend schema. PostgreSQL/PostGIS spatial database operations, authentication, and durable job processing remain future MVP work.
+Alembic migration scaffolding is available for the initial backend schema. The private deployment uses PostgreSQL for run state. PostGIS spatial database operations remain future work.
 
 ## Analyst Dashboard Status
 
 A React and TypeScript analyst dashboard is available under `frontend/`. It connects to the FastAPI backend, checks backend health, shows a default sample-data analysis run on first startup, uploads AIS/protected-area/config files, selects built-in scoring profiles, lists persisted analysis runs, filters vessel rankings, opens vessel detail, displays GeoJSON tracks/events on a Leaflet map, and links to generated CSV, Markdown, JSON, and GeoJSON reports.
 
-The dashboard is a local MVP interface. It has live-refresh tracking over the backend API, but external live AIS feed ingestion still requires a data provider and remains future work. Authentication, multi-user workflow, saved analyst notes, production deployment, and protected-area polygon overlays remain future work.
+The dashboard has live-refresh tracking over the backend API. The private deployment serves it through an authenticated HTTPS gateway and disables external map tiles. External live AIS feed ingestion still requires a data provider. Per-user workflows, saved analyst notes and protected-area polygon overlays remain future work.
 
 ## Streamlit Dashboard
 

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import shutil
+from dataclasses import replace
 from pathlib import Path
 
 from fastapi.testclient import TestClient
@@ -9,6 +10,7 @@ from oceanwatch_backend.main import create_app
 from oceanwatch_backend.runner import EngineRunResult
 from oceanwatch_backend.settings import BackendSettings
 from oceanwatch_backend.storage import RunStore
+from oceanwatch_backend.worker import run_next
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -400,3 +402,125 @@ def test_missing_engine_returns_failed_status(tmp_path):
     status_json = status.json()
     assert status_json["status"] == "failed"
     assert "missing test engine" in status_json["error"]
+
+
+def test_worker_recovers_and_finishes_interrupted_run(tmp_path):
+    settings = BackendSettings(
+        repo_root=REPO_ROOT,
+        data_dir=tmp_path / "runs",
+        database_url=f"sqlite:///{(tmp_path / 'test.sqlite').as_posix()}",
+        demo_run_enabled=False,
+        execution_mode="worker",
+    )
+    runner = FakeRunner(REPO_ROOT)
+    store = RunStore(settings.data_dir)
+    client = TestClient(create_app(settings=settings, store=store, runner=runner))
+    repository = client.app.state.repository
+
+    response = post_sample_run(client, "recoverable-run")
+    assert response.status_code == 202
+    assert repository.load_run_state("recoverable-run") == "queued"
+    assert runner.requests == []
+
+    assert repository.claim_next_run() == "recoverable-run"
+    assert repository.load_run_state("recoverable-run") == "running"
+    assert repository.recover_interrupted_runs() == 1
+    assert run_next(repository, store, runner)
+    assert repository.load_run_state("recoverable-run") == "completed"
+    assert client.get("/analysis-runs/recoverable-run/report?format=csv").status_code == 200
+    assert not run_next(repository, store, runner)
+
+
+def test_worker_rejects_missing_optional_input(tmp_path):
+    settings = BackendSettings(
+        repo_root=REPO_ROOT,
+        data_dir=tmp_path / "runs",
+        database_url=f"sqlite:///{(tmp_path / 'test.sqlite').as_posix()}",
+        demo_run_enabled=False,
+        execution_mode="worker",
+    )
+    runner = FakeRunner(REPO_ROOT)
+    store = RunStore(settings.data_dir)
+    client = TestClient(create_app(settings=settings, store=store, runner=runner))
+    assert post_sample_run(client, "missing-area").status_code == 202
+    (store.uploads_dir("missing-area") / "protected_areas.geojson").unlink()
+
+    assert run_next(client.app.state.repository, store, runner)
+    status = client.get("/analysis-runs/missing-area").json()
+    assert status["status"] == "failed"
+    assert "protected-area" in status["error"]
+    assert runner.requests == []
+
+
+def test_worker_stops_retrying_after_repeated_process_interruptions(tmp_path):
+    settings = BackendSettings(
+        repo_root=REPO_ROOT,
+        data_dir=tmp_path / "runs",
+        database_url=f"sqlite:///{(tmp_path / 'test.sqlite').as_posix()}",
+        demo_run_enabled=False,
+        execution_mode="worker",
+    )
+    runner = FakeRunner(REPO_ROOT)
+    store = RunStore(settings.data_dir)
+    client = TestClient(create_app(settings=settings, store=store, runner=runner))
+    assert post_sample_run(client, "repeated-interruption").status_code == 202
+    store.update_run("repeated-interruption", attempt_count=3)
+
+    assert run_next(client.app.state.repository, store, runner)
+    status = client.get("/analysis-runs/repeated-interruption").json()
+    assert status["status"] == "failed"
+    assert "three interrupted attempts" in status["error"]
+    assert runner.requests == []
+
+
+def test_upload_limit_and_origin_are_checked_before_run_reservation(tmp_path):
+    client, _, store = make_client(tmp_path)
+    settings = replace(
+        BackendSettings(
+            repo_root=REPO_ROOT,
+            data_dir=store.data_dir,
+            database_url=f"sqlite:///{(tmp_path / 'limited.sqlite').as_posix()}",
+            demo_run_enabled=False,
+        ),
+        max_upload_bytes=100,
+        trusted_origin="https://watch.example.org",
+    )
+    limited = TestClient(create_app(settings=settings, store=store, runner=FakeRunner(REPO_ROOT)))
+    with (REPO_ROOT / "data" / "sample" / "sample_ais.csv").open("rb") as source:
+        rejected_origin = limited.post(
+            "/analysis-runs", data={"run_id": "bad-origin"},
+            files={"ais_file": ("sample.csv", source, "text/csv")},
+            headers={"Origin": "https://elsewhere.example"},
+        )
+    assert rejected_origin.status_code == 403
+    assert not store.run_dir("bad-origin").exists()
+
+    with (REPO_ROOT / "data" / "sample" / "sample_ais.csv").open("rb") as source:
+        missing_origin = limited.post(
+            "/analysis-runs", data={"run_id": "missing-origin"},
+            files={"ais_file": ("sample.csv", source, "text/csv")},
+        )
+    assert missing_origin.status_code == 403
+    assert not store.run_dir("missing-origin").exists()
+
+    with (REPO_ROOT / "data" / "sample" / "sample_ais.csv").open("rb") as source:
+        too_large = limited.post(
+            "/analysis-runs", data={"run_id": "too-large"},
+            files={"ais_file": ("sample.csv", source, "text/csv")},
+            headers={"Origin": "https://watch.example.org"},
+        )
+    assert too_large.status_code == 413
+    assert not store.run_dir("too-large").exists()
+
+
+def test_run_identifiers_cannot_escape_storage_or_use_device_names(tmp_path):
+    client, _, store = make_client(tmp_path)
+    for run_id in ("..", "CON", "report."):
+        with (REPO_ROOT / "data" / "sample" / "sample_ais.csv").open("rb") as source:
+            response = client.post(
+                "/analysis-runs", data={"run_id": run_id},
+                files={"ais_file": ("sample.csv", source, "text/csv")},
+            )
+        assert response.status_code == 400
+    assert client.get("/analysis-runs/CON").status_code == 404
+    assert not store.data_dir.exists()

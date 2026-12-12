@@ -9,3 +9,5 @@ frontend/node_modules
 **/__pycache__
 **/.pytest_cache
 *.pyc
+deploy/secrets
+.env.production

@@ -300,7 +300,7 @@ function App() {
             title="Toggle live refresh"
           >
             <Radio aria-hidden="true" size={16} />
-            <span>{liveMode ? "Live tracking" : "Live paused"}</span>
+            <span>{liveMode ? "Auto-refresh" : "Refresh paused"}</span>
           </button>
           <span>{lastLiveRefresh ? `Updated ${formatClock(lastLiveRefresh)}` : "Waiting for data"}</span>
         </div>
@@ -351,7 +351,11 @@ function App() {
               <span>{uploading ? "Uploading" : "Run Analysis"}</span>
             </button>
           </form>
-          <p className="demo-note">Default sample AIS data loads automatically; uploaded config JSON overrides the selected profile.</p>
+          <p className="demo-note">
+            {import.meta.env.VITE_OCEANWATCH_PRIVATE_DEPLOYMENT === "1"
+              ? "Upload historical AIS data to start an analysis. Runs are saved for this organisation."
+              : "Default sample AIS data loads automatically; uploaded config JSON overrides the selected profile."}
+          </p>
           <p className="disclaimer">Risk triage only. Outputs require analyst review and are not legal determinations.</p>
         </section>
 
@@ -386,7 +390,7 @@ function App() {
             <h2 id="status-title">Run Status</h2>
           </div>
           <RunSummary run={selectedRun} status={runStatus} refreshing={refreshing} />
-          <MessageBar message={message} error={error} />
+          <MessageBar message={message} error={error || (runStatus?.status === "failed" ? runStatus.error || "Analysis failed" : "")} />
         </section>
 
         <section className="leaderboard-panel" aria-labelledby="leaderboard-title">
@@ -730,10 +734,12 @@ function MapPanel({ features, selectedVesselId }: { features: GeoJsonFeature[]; 
     mapInstanceRef.current = map;
     dataLayerRef.current = L.layerGroup().addTo(map);
 
-    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      attribution: "&copy; OpenStreetMap contributors",
-      maxZoom: 18,
-    }).addTo(map);
+    if (import.meta.env.VITE_OCEANWATCH_EXTERNAL_TILES !== "0") {
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        attribution: "&copy; OpenStreetMap contributors",
+        maxZoom: 18,
+      }).addTo(map);
+    }
 
     map.setView([51.5, 1.4], 8);
     setTimeout(() => map.invalidateSize(), 120);

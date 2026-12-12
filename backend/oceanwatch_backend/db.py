@@ -16,10 +16,14 @@ from sqlalchemy import (
     UniqueConstraint,
     desc,
     create_engine,
+    func,
     select,
+    update,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
 from sqlalchemy.util import asbool
+
+from .storage import utc_now
 
 
 class Base(DeclarativeBase):
@@ -187,6 +191,65 @@ class AnalysisRepository:
                 record.size_bytes = file_stats.get("size_bytes")
             session.commit()
 
+    def enqueue_run(self, metadata: dict[str, Any], paths: dict[str, Path | None]) -> None:
+        """Publish a run only after all uploaded files are on the shared volume."""
+        with self.database.session() as session:
+            run = AnalysisRunRecord(run_id=metadata["run_id"], status="queued",
+                                    created_at=metadata["created_at"], updated_at=metadata["updated_at"])
+            self._apply_metadata(run, metadata)
+            session.add(run)
+            session.flush()
+            for role, input_metadata in metadata["inputs"].items():
+                if not role.endswith("_file") or input_metadata is None:
+                    continue
+                path = paths.get(role)
+                stats = _file_stats(path)
+                session.add(UploadedFileRecord(
+                    run_id=metadata["run_id"], role=role,
+                    filename=input_metadata.get("filename"),
+                    content_type=input_metadata.get("content_type"),
+                    path=str(path) if path else None,
+                    sha256=stats.get("sha256"), size_bytes=stats.get("size_bytes"),
+                ))
+            session.commit()
+
+    def recover_interrupted_runs(self) -> int:
+        with self.database.session() as session:
+            result = session.execute(
+                update(AnalysisRunRecord)
+                .where(AnalysisRunRecord.status == "running")
+                .values(status="queued", updated_at=utc_now())
+            )
+            session.commit()
+            return result.rowcount
+
+    def fail_run(self, run_id: str, error: str) -> None:
+        with self.database.session() as session:
+            session.execute(
+                update(AnalysisRunRecord)
+                .where(AnalysisRunRecord.run_id == run_id)
+                .values(status="failed", error=error[:8000], updated_at=utc_now())
+            )
+            session.commit()
+
+    def claim_next_run(self) -> str | None:
+        with self.database.session() as session:
+            run_id = session.scalar(
+                select(AnalysisRunRecord.run_id)
+                .where(AnalysisRunRecord.status == "queued")
+                .order_by(AnalysisRunRecord.created_at, AnalysisRunRecord.id)
+                .limit(1)
+            )
+            if run_id is None:
+                return None
+            claimed = session.execute(
+                update(AnalysisRunRecord)
+                .where(AnalysisRunRecord.run_id == run_id, AnalysisRunRecord.status == "queued")
+                .values(status="running", updated_at=utc_now())
+            )
+            session.commit()
+            return run_id if claimed.rowcount == 1 else None
+
     def persist_completed_outputs(
         self,
         metadata: dict[str, Any],
@@ -238,7 +301,7 @@ class AnalysisRepository:
                 query = query.where(AnalysisRunRecord.status == status)
                 count_query = count_query.where(AnalysisRunRecord.status == status)
 
-            total_count = len(list(session.scalars(count_query)))
+            total_count = session.scalar(select(func.count()).select_from(count_query.subquery())) or 0
             runs = [
                 self._history_item(record)
                 for record in session.scalars(
@@ -435,7 +498,11 @@ class AnalysisRepository:
 def _file_stats(path: Path | None) -> dict[str, Any]:
     if path is None or not path.exists():
         return {}
-    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    digest_builder = hashlib.sha256()
+    with path.open("rb") as source:
+        for block in iter(lambda: source.read(1024 * 1024), b""):
+            digest_builder.update(block)
+    digest = digest_builder.hexdigest()
     return {
         "sha256": digest,
         "size_bytes": path.stat().st_size,

@@ -43,6 +43,8 @@ backend/.venv/
 backend_data/
 backend/backend_data/
 .env
+.env.production
+deploy/secrets/
 *.sqlite
 *.sqlite3
 

@@ -39,7 +39,10 @@ COPY data ./data
 COPY demo_data ./demo_data
 COPY --from=engine-builder /src/build/OceanWatchAI ./bin/OceanWatchAI
 
-RUN mkdir -p /data/backend_data
+RUN groupadd --gid 10001 oceanwatch \
+    && useradd --uid 10001 --gid oceanwatch --no-create-home oceanwatch \
+    && mkdir -p /data/backend_data /data/runner_reports \
+    && chown oceanwatch:oceanwatch /data/backend_data /data/runner_reports
 
 EXPOSE 8000
 
