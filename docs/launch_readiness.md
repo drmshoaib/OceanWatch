@@ -9,7 +9,7 @@ The released Community Edition v0.1.0 has an automated clean-install test. The p
 - The C++ scoring engine, report formats, API persistence and React review workflow are covered by the existing test suite.
 - The API now publishes queued work after upload staging. A separate PostgreSQL worker claims runs and requeues interrupted work on restart. Local tests exercise that recovery with SQLite as a test database.
 - The private gateway requires HTTPS and a password for every route. Direct host ports for the API and database are absent. Upload size and origin checks are applied before run reservation. The production map build makes no external tile requests.
-- CI is configured to build the private stack from a clean checkout and test access, upload, report download and recreation. Record the passing run here once it exists.
+- [CI run 25](https://github.com/drmshoaib/OceanWatch/actions/runs/48904967136) passed on commit `028b52f`: Ubuntu and Windows builds, the Community Edition demo, and a clean private-stack build. The private check denied unauthenticated access, uploaded the sample through the browser, reopened its report after container recreation, and restored a matched database and run-volume backup into a fresh Compose project.
 
 ## Evidence needed before taking real customer data
 
