@@ -1,13 +1,12 @@
 from __future__ import annotations
 
-import re
 import shutil
 import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any, Literal
 
-from fastapi import BackgroundTasks, FastAPI, File, Form, HTTPException, Query, UploadFile
+from fastapi import BackgroundTasks, FastAPI, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 
@@ -31,10 +30,9 @@ from .profiles import (
 )
 from .runner import EngineRunRequest, EngineRunner
 from .settings import BackendSettings
-from .storage import RunAlreadyExistsError, RunNotFoundError, RunStore
+from .storage import RunAlreadyExistsError, RunNotFoundError, RunStore, utc_now, valid_run_id
 
 
-RUN_ID_PATTERN = re.compile(r"^[A-Za-z0-9_.-]{1,80}$")
 TAIL_LIMIT = 8000
 
 
@@ -133,14 +131,23 @@ def create_app(
     )
     async def create_analysis_run(
         background_tasks: BackgroundTasks,
+        request: Request,
         ais_file: UploadFile = File(...),
         protected_areas_file: UploadFile | None = File(default=None),
         config_file: UploadFile | None = File(default=None),
         scoring_profile: str = Form(default=DEFAULT_PROFILE_ID),
         run_id: str | None = Form(default=None),
     ) -> RunCreatedResponse:
+        if active_settings.trusted_origin:
+            origin = request.headers.get("origin")
+            if origin and origin != active_settings.trusted_origin:
+                raise HTTPException(status_code=403, detail="Upload origin is not allowed")
+            referer = request.headers.get("referer")
+            if referer and not referer.startswith(active_settings.trusted_origin + "/"):
+                raise HTTPException(status_code=403, detail="Upload origin is not allowed")
         analysis_run_id = _normalise_run_id(run_id)
         _safe_suffix(ais_file, {".csv"})
+        _validate_uploads((ais_file, protected_areas_file, config_file), active_settings.max_upload_bytes)
         try:
             selected_profile = get_scoring_profile(
                 scoring_profile,
@@ -184,39 +191,36 @@ def create_app(
         except RunAlreadyExistsError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
 
-        await _save_upload(ais_file, ais_path, {".csv"})
-        if protected_areas_file is not None and protected_path is not None:
-            await _save_upload(
-                protected_areas_file,
-                protected_path,
-                {".csv", ".geojson", ".json"},
-            )
-        if config_file is not None and config_path is not None:
-            await _save_upload(config_file, config_path, {".json"})
-        elif selected_profile.path.exists():
-            shutil.copyfile(selected_profile.path, effective_config_path)
+        try:
+            await _save_upload(ais_file, ais_path, {".csv"}, active_settings.max_upload_bytes)
+            if protected_areas_file is not None and protected_path is not None:
+                await _save_upload(
+                    protected_areas_file,
+                    protected_path,
+                    {".csv", ".geojson", ".json"},
+                    active_settings.max_upload_bytes,
+                )
+            if config_file is not None and config_path is not None:
+                await _save_upload(config_file, config_path, {".json"}, active_settings.max_upload_bytes)
+            elif selected_profile.path.exists():
+                shutil.copyfile(selected_profile.path, effective_config_path)
 
-        active_repository.upsert_run_metadata(metadata)
-        active_repository.record_uploaded_files(
-            analysis_run_id,
-            _uploaded_file_inputs(inputs),
-            {
+            active_repository.enqueue_run(metadata, {
                 "ais_file": ais_path,
                 "protected_areas_file": protected_path,
                 "config_file": effective_config_path,
-            },
-        )
+            })
+        except Exception:
+            # Preserve the run identifier and a visible failure if a staged write fails.
+            failed = active_store.update_run(analysis_run_id, status="failed", error="Upload staging failed")
+            active_repository.upsert_run_metadata(failed)
+            raise
 
-        background_tasks.add_task(
-            _execute_analysis,
-            active_store,
-            active_runner,
-            active_repository,
-            analysis_run_id,
-            ais_path,
-            protected_path,
-            effective_config_path,
-        )
+        if active_settings.execution_mode == "inline":
+            background_tasks.add_task(
+                _execute_analysis, active_store, active_runner, active_repository,
+                analysis_run_id, ais_path, protected_path, effective_config_path,
+            )
 
         return RunCreatedResponse(
             run_id=analysis_run_id,
@@ -226,6 +230,7 @@ def create_app(
 
     @app.get("/analysis-runs/{run_id}", response_model=RunStatusResponse)
     def get_analysis_run(run_id: str) -> RunStatusResponse:
+        _ensure_run_id(run_id)
         persisted_status = active_repository.load_run_status(run_id)
         if persisted_status is not None:
             return RunStatusResponse(**persisted_status)
@@ -239,6 +244,7 @@ def create_app(
         risk_band: str | None = Query(default=None),
         min_score: float | None = Query(default=None, ge=0.0, le=100.0),
     ) -> VesselListResponse:
+        _ensure_run_id(run_id)
         persisted_state = active_repository.load_run_state(run_id)
         if persisted_state is not None:
             if persisted_state != "completed":
@@ -268,6 +274,7 @@ def create_app(
         response_model=VesselDetailResponse,
     )
     def get_vessel_detail(run_id: str, vessel_id: str) -> VesselDetailResponse:
+        _ensure_run_id(run_id)
         persisted_state = active_repository.load_run_state(run_id)
         if persisted_state is not None:
             if persisted_state != "completed":
@@ -315,6 +322,10 @@ def create_app(
         run_id: str,
         format: Literal["csv", "markdown", "json", "geojson"] = Query(default="markdown"),
     ) -> FileResponse:
+        _ensure_run_id(run_id)
+        persisted_state = active_repository.load_run_state(run_id)
+        if persisted_state is not None and persisted_state != "completed":
+            raise HTTPException(status_code=409, detail=f"Report format '{format}' is not available for this run yet")
         _load_metadata_or_404(active_store, run_id)
         path = active_store.output_paths(run_id)[format]
         if not path.exists():
@@ -344,12 +355,29 @@ def _engine_is_available(runner: EngineRunner) -> bool:
 
 def _normalise_run_id(run_id: str | None) -> str:
     candidate = run_id.strip() if run_id else f"run-{uuid.uuid4().hex}"
-    if not RUN_ID_PATTERN.fullmatch(candidate):
+    if not valid_run_id(candidate):
         raise HTTPException(
             status_code=400,
-            detail="run_id may contain only letters, numbers, underscore, dot, and hyphen",
+            detail="run_id must be a portable identifier of up to 80 letters, numbers, underscores, dots or hyphens",
         )
     return candidate
+
+
+def _ensure_run_id(run_id: str) -> None:
+    if not valid_run_id(run_id):
+        raise HTTPException(status_code=404, detail="Analysis run was not found")
+
+
+def _validate_uploads(uploads: tuple[UploadFile | None, ...], limit: int) -> None:
+    total = 0
+    for upload in uploads:
+        if upload is None:
+            continue
+        if upload.size == 0:
+            raise HTTPException(status_code=400, detail=f"File '{upload.filename}' is empty")
+        total += upload.size or 0
+        if total > limit:
+            raise HTTPException(status_code=413, detail="Upload exceeds the configured size limit")
 
 
 def _safe_suffix(upload: UploadFile | None, allowed_suffixes: set[str]) -> str | None:
@@ -375,11 +403,16 @@ def _optional_upload_path(
     return upload_dir / f"{stem}{suffix}" if suffix else None
 
 
-async def _save_upload(upload: UploadFile, destination: Path, allowed_suffixes: set[str]) -> None:
+async def _save_upload(upload: UploadFile, destination: Path, allowed_suffixes: set[str], limit: int) -> None:
     _safe_suffix(upload, allowed_suffixes)
     destination.parent.mkdir(parents=True, exist_ok=True)
+    written = 0
     with destination.open("wb") as output:
-        shutil.copyfileobj(upload.file, output)
+        while chunk := await upload.read(1024 * 1024):
+            written += len(chunk)
+            if written > limit:
+                raise HTTPException(status_code=413, detail="Upload exceeds the configured size limit")
+            output.write(chunk)
 
     if destination.stat().st_size == 0:
         raise HTTPException(status_code=400, detail=f"File '{upload.filename}' is empty")
@@ -434,10 +467,9 @@ def _execute_analysis(
     config_path: Path | None,
 ) -> None:
     output_paths = store.output_paths(run_id)
-    metadata = store.update_run(run_id, status="running", error=None)
-    repository.upsert_run_metadata(metadata)
-
     try:
+        metadata = store.update_run(run_id, status="running", error=None)
+        repository.upsert_run_metadata(metadata)
         result = runner.run(
             EngineRunRequest(
                 run_id=run_id,
@@ -450,33 +482,30 @@ def _execute_analysis(
                 geojson_output=output_paths["geojson"],
             )
         )
-    except Exception as exc:  # pragma: no cover - defensive failure path
-        metadata = store.update_run(run_id, status="failed", error=str(exc))
-        repository.upsert_run_metadata(metadata)
-        return
-
-    engine = {
-        "command": result.command,
-        "return_code": result.return_code,
-        "stdout": result.stdout[-TAIL_LIMIT:],
-        "stderr": result.stderr[-TAIL_LIMIT:],
-    }
-
-    if result.return_code == 0:
-        metadata = store.update_run(run_id, status="completed", engine=engine, error=None)
+        engine = {
+            "command": result.command,
+            "return_code": result.return_code,
+            "stdout": result.stdout[-TAIL_LIMIT:],
+            "stderr": result.stderr[-TAIL_LIMIT:],
+        }
+        if result.return_code != 0:
+            raise RuntimeError(f"OceanWatchAI exited with code {result.return_code}: {engine['stderr']}")
+        if any(not path.is_file() for path in output_paths.values()):
+            raise RuntimeError("OceanWatchAI did not produce all report formats")
+        json_report = store.load_json_report(run_id)
+        geojson_report = store.load_geojson(run_id)
+        if not isinstance(json_report, dict) or not isinstance(geojson_report, dict):
+            raise RuntimeError("OceanWatchAI produced an invalid report")
+        metadata = {
+            **store.load_metadata(run_id), "status": "completed", "updated_at": utc_now(),
+            "engine": engine, "error": None,
+        }
         repository.persist_completed_outputs(
-            metadata,
-            output_paths,
-            store.load_json_report(run_id),
-            store.load_geojson(run_id),
+            metadata, output_paths, json_report, geojson_report,
         )
-    else:
-        metadata = store.update_run(
-            run_id,
-            status="failed",
-            engine=engine,
-            error=f"OceanWatchAI exited with code {result.return_code}",
-        )
+        store.write_metadata(run_id, metadata)
+    except Exception as exc:
+        metadata = store.update_run(run_id, status="failed", error=str(exc)[:TAIL_LIMIT])
         repository.upsert_run_metadata(metadata)
 
 

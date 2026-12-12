@@ -1,0 +1,104 @@
+services:
+  database:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: oceanwatch
+      POSTGRES_USER: oceanwatch
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    secrets:
+      - postgres_password
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U oceanwatch -d oceanwatch"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+
+  backend:
+    image: oceanwatchai-backend:private
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    restart: unless-stopped
+    mem_limit: 768m
+    pids_limit: 256
+    environment: &backend_environment
+      OCEANWATCHAI_REPO_ROOT: /app
+      OCEANWATCHAI_ENGINE_EXE: /app/bin/OceanWatchAI
+      OCEANWATCHAI_BACKEND_DATA_DIR: /data/backend_data
+      OCEANWATCHAI_DATABASE_PASSWORD_FILE: /run/secrets/postgres_password
+      OCEANWATCHAI_EXECUTION_MODE: worker
+      OCEANWATCHAI_DEMO_RUN_ENABLED: "0"
+      OCEANWATCHAI_CORS_ORIGINS: none
+      OCEANWATCHAI_TRUSTED_ORIGIN: ${OCEANWATCH_PUBLIC_ORIGIN:?set OCEANWATCH_PUBLIC_ORIGIN}
+    secrets:
+      - postgres_password
+    depends_on:
+      database:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=5)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    volumes:
+      - run-data:/data/backend_data
+
+  worker:
+    image: oceanwatchai-backend:private
+    restart: unless-stopped
+    mem_limit: 2g
+    pids_limit: 256
+    command: ["python", "-m", "oceanwatch_backend.worker"]
+    working_dir: /app/backend
+    environment: *backend_environment
+    secrets:
+      - postgres_password
+    depends_on:
+      backend:
+        condition: service_healthy
+    stop_grace_period: 150s
+    volumes:
+      - run-data:/data/backend_data
+
+  frontend:
+    image: oceanwatchai-frontend:private
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+      args:
+        VITE_OCEANWATCH_API_BASE: /api
+        VITE_OCEANWATCH_EXTERNAL_TILES: "0"
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  gateway:
+    image: caddy:2.10-alpine
+    restart: unless-stopped
+    environment:
+      OCEANWATCH_SITE: ${OCEANWATCH_SITE:?set OCEANWATCH_SITE}
+    ports:
+      - "${OCEANWATCH_BIND_IP:-0.0.0.0}:${OCEANWATCH_HTTP_PORT:-80}:80"
+      - "${OCEANWATCH_BIND_IP:-0.0.0.0}:${OCEANWATCH_HTTPS_PORT:-443}:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./deploy/secrets/users.caddy:/etc/caddy/users.caddy:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - frontend
+      - worker
+
+secrets:
+  postgres_password:
+    file: ./deploy/secrets/postgres_password
+
+volumes:
+  postgres-data:
+  run-data:
+  caddy-data:
+  caddy-config:

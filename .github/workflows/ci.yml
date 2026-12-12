@@ -148,3 +148,66 @@ jobs:
           if [ -n "$DEMO_DIR" ] && [ -f "$DEMO_DIR/docker-compose.yml" ]; then
             docker compose --project-directory "$DEMO_DIR" down --volumes
           fi
+
+  private-deployment:
+    name: Private HTTPS deployment
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      OCEANWATCH_SMOKE_PASSWORD: pilot-test-password
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Prepare disposable deployment credentials
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import secrets
+          import subprocess
+
+          secret_dir = Path("deploy/secrets")
+          secret_dir.mkdir(parents=True, exist_ok=True)
+          (secret_dir / "postgres_password").write_text(secrets.token_urlsafe(32) + "\n", encoding="utf-8")
+          hashed = subprocess.check_output(
+              ["docker", "run", "--rm", "caddy:2.10-alpine", "caddy", "hash-password", "--plaintext", "pilot-test-password"],
+              text=True,
+          ).strip()
+          (secret_dir / "users.caddy").write_text(f"pilot {hashed}\n", encoding="utf-8")
+          Path(".env.production").write_text(
+              "OCEANWATCH_SITE=localhost\n"
+              "OCEANWATCH_PUBLIC_ORIGIN=https://localhost:18443\n"
+              "OCEANWATCH_BIND_IP=127.0.0.1\n"
+              "OCEANWATCH_HTTP_PORT=18080\n"
+              "OCEANWATCH_HTTPS_PORT=18443\n",
+              encoding="utf-8",
+          )
+          PY
+
+      - name: Validate and start private stack
+        run: |
+          docker compose --env-file .env.production -f docker-compose.production.yml config -q
+          docker compose --env-file .env.production -f docker-compose.production.yml up --build --wait --wait-timeout 180
+
+      - name: Install browser for smoke test
+        run: |
+          python -m pip install 'playwright>=1.50,<2'
+          python -m playwright install --with-deps chromium
+
+      - name: Verify authenticated analyst workflow
+        run: python scripts/check_private_deployment.py "$RUNNER_TEMP/private-smoke-report.md"
+
+      - name: Recreate containers and verify saved report
+        run: |
+          docker compose --env-file .env.production -f docker-compose.production.yml down
+          docker compose --env-file .env.production -f docker-compose.production.yml up --wait --wait-timeout 180
+          python scripts/check_private_deployment.py "$RUNNER_TEMP/private-smoke-report.md" --after-restart
+
+      - name: Show service logs on failure
+        if: failure()
+        run: docker compose --env-file .env.production -f docker-compose.production.yml logs --no-color
+
+      - name: Stop private stack
+        if: always()
+        run: docker compose --env-file .env.production -f docker-compose.production.yml down --volumes

@@ -386,7 +386,7 @@ function App() {
             <h2 id="status-title">Run Status</h2>
           </div>
           <RunSummary run={selectedRun} status={runStatus} refreshing={refreshing} />
-          <MessageBar message={message} error={error} />
+          <MessageBar message={message} error={error || (runStatus?.status === "failed" ? runStatus.error || "Analysis failed" : "")} />
         </section>
 
         <section className="leaderboard-panel" aria-labelledby="leaderboard-title">
@@ -730,10 +730,12 @@ function MapPanel({ features, selectedVesselId }: { features: GeoJsonFeature[]; 
     mapInstanceRef.current = map;
     dataLayerRef.current = L.layerGroup().addTo(map);
 
-    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      attribution: "&copy; OpenStreetMap contributors",
-      maxZoom: 18,
-    }).addTo(map);
+    if (import.meta.env.VITE_OCEANWATCH_EXTERNAL_TILES !== "0") {
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        attribution: "&copy; OpenStreetMap contributors",
+        maxZoom: 18,
+      }).addTo(map);
+    }
 
     map.setView([51.5, 1.4], 8);
     setTimeout(() => map.invalidateSize(), 120);

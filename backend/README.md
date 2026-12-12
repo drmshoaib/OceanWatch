@@ -2,7 +2,7 @@
 
 FastAPI wrapper for the existing C++ OceanWatchAI engine.
 
-This backend calls the compiled `OceanWatchAI` executable, stores generated report files locally, and persists structured run data through SQLAlchemy. SQLite is the local default; PostgreSQL/PostGIS production hardening is intentionally deferred to a later phase.
+This backend calls the compiled `OceanWatchAI` executable, stores generated report files locally, and persists structured run data through SQLAlchemy. SQLite is the local default. The [private deployment](../docs/private_deployment.md) uses PostgreSQL and a separate recoverable worker.
 
 ## Setup
 
@@ -52,13 +52,14 @@ Accepted upload fields for `POST /analysis-runs`:
 - `config_file`: optional JSON analysis config
 - `run_id`: optional stable run identifier
 
-## Current Limits
+## Execution modes
 
 - Uses local filesystem report files for downloads, alongside SQLAlchemy database records for run status, vessels, events, warnings, and map features.
-- Runs jobs through FastAPI background tasks, not a durable queue.
-- Does not provide authentication yet.
-- Does not change C++ engine behaviour or output schemas.
-- Does not run PostGIS spatial queries yet.
+- `OCEANWATCHAI_EXECUTION_MODE=inline` is the default for local use. FastAPI runs an analysis after sending the upload response.
+- `OCEANWATCHAI_EXECUTION_MODE=worker` publishes queued runs to PostgreSQL. Run `python -m oceanwatch_backend.worker` from the `backend` directory in a separate process. The worker uses a PostgreSQL advisory lock, runs one analysis at a time, and requeues interrupted runs on restart.
+- `OCEANWATCHAI_MAX_UPLOAD_BYTES` sets the combined file limit, 64 MiB by default. The private gateway also limits total request size.
+- Password access and HTTPS are provided by the private gateway. The API itself is not an authentication boundary; do not expose its container port directly.
+- The C++ output schemas are unchanged. PostGIS spatial queries are not used.
 
 ## Offline Tests
 
