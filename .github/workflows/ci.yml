@@ -295,6 +295,13 @@ jobs:
             "$RUNNER_TEMP/noaa-gulf-2024-01-01.manifest.json" \
             "$RUNNER_TEMP/noaa-baseline-result.json"
 
+      - name: Measure AIS coverage sensitivity
+        run: |
+          python -m scripts.benchmark_ais_coverage \
+            build/OceanWatchAI "$RUNNER_TEMP/noaa-gulf-2024-01-01.csv" \
+            configs/default_config.json "$RUNNER_TEMP/noaa-gulf-2024-01-01.manifest.json" \
+            "$RUNNER_TEMP/noaa-coverage-runs" "$RUNNER_TEMP/noaa-coverage-result.json"
+
       - name: Save aggregate evidence only
         uses: actions/upload-artifact@v4
         with:
@@ -302,4 +309,5 @@ jobs:
           path: |
             ${{ runner.temp }}/noaa-gulf-2024-01-01.manifest.json
             ${{ runner.temp }}/noaa-baseline-result.json
+            ${{ runner.temp }}/noaa-coverage-result.json
           if-no-files-found: error
