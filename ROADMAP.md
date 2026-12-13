@@ -30,6 +30,8 @@ Select a permitted historical AIS source, one region and a bounded time interval
 
 The first bounded ingestion check uses NOAA's 1 January 2024 AIS file and a Gulf of Maine fishing-vessel subset. The [experiment record](docs/noaa_ais_baseline.md) gives the source, filtering rules, hashes and row counts. A separate NOAA workflow runs when the relevant analysis code changes and can also be started manually. It checks repeatability without publishing raw AIS data.
 
+The first coverage test compares the baseline with deterministic 75% and 50% observation retention and a two-hour gap per vessel. The results in the experiment record show score and ranking changes for this day. Broader periods and regions remain to be checked.
+
 Freeze the deterministic scoring configuration for the experiment. Record throughput, peak memory, reproducibility and sensitivity to incomplete or irregular observations. Define vessel-type or peer-group baselines where the data supports them. Assess whether the existing endpoint approximation is sufficient for the chosen protected-area analysis. If it is material to the results, add segment-intersection tests before interpreting time inside an area.
 
 **Completion check.** A second run reproduces the baseline features and scores from the recorded inputs and config, with a data manifest, validation summary and benchmark results.

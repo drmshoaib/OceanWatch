@@ -23,4 +23,17 @@ In [manual CI run 33](https://github.com/drmshoaib/OceanWatch/actions/runs/49079
 
 The two engine passes took 0.077 and 0.076 seconds on the CI runner. The child-process peak resident-memory upper bounds were 22,156 and 24,608 KiB. Both passes had payload SHA-256 `ca40dd3d8251feecff5d87b297426afd4d89716237c35ab2b19a065dfdb53d7b`. The preceding order-preserving trial gave the same aggregate event and risk-band counts but 4,774 `ais_non_monotonic_timestamp` warnings. The adapter now retains those reversals in its quality manifest and writes ordered tracks for the engine.
 
-Interpretation remains limited by one day of terrestrial receiver coverage, the selection of AIS type 30, missing or incorrect vessel identity attributes, and absent reference labels. NOAA's InPort record documents receiver and transmission effects on data presence. This run did not include protected-area boundaries. A useful detection assessment needs longer periods, multiple regions, coverage checks and independent review labels. The Phase 2 completion check remains open until those comparisons and protected-area geometry effects have been measured.
+## Observation coverage sensitivity
+
+[NOAA workflow run 1](https://github.com/drmshoaib/OceanWatch/actions/runs/49118657098) repeated the baseline and analysed three deterministic reductions of the same 16,888-row extract. The `retain_75_percent` and `retain_50_percent` cases use a fixed SHA-256 selection rule for each MMSI and timestamp. The gap case removes observations in a two-hour window centred on each vessel's observed time span. Both endpoints of every track are retained, so all 67 vessels remain in each case. The workflow ran every variant twice and matched the summary, vessel, event and warning payload hashes between passes. Its artifact contains the input hashes and aggregate results; it contains no AIS rows or vessel reports.
+
+| Input | Rows retained | Events | Vessels changing band | Baseline top 10 retained | Median absolute score change | Maximum absolute score change |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Baseline | 16,888 | 852 | 0 | 10 | 0 | 0 |
+| 75% retention | 12,685 | 702 | 0 | 9 | 0.370 | 9.053 |
+| 50% retention | 8,420 | 514 | 4 | 8 | 0.613 | 19.507 |
+| Two-hour gap | 14,218 | 733 | 5 | 7 | 7.108 | 43.614 |
+
+AIS-gap events rose from 20 in the baseline to 22, 24 and 58 respectively. Turning and low-speed cluster counts fell as observations were removed. Under the two-hour gap, the number of Medium-band vessels rose from 6 to 11. These are controlled missingness tests on one day's observed tracks. They show that the current ranking depends materially on AIS coverage for some vessels; they do not measure detection accuracy or represent the true distribution of transmission gaps.
+
+Interpretation remains limited by one day of terrestrial receiver coverage, the selection of AIS type 30, missing or incorrect vessel identity attributes, and absent reference labels. NOAA's InPort record documents receiver and transmission effects on data presence. This run did not include protected-area boundaries. A useful detection assessment needs longer periods, multiple regions and independent review labels. The Phase 2 completion check remains open until those comparisons and protected-area geometry effects have been measured.
