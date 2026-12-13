@@ -94,3 +94,21 @@ def test_adapter_rejects_changed_source_schema(tmp_path: Path):
                 expected_date=date(2024, 1, 1))
 
     assert not output.exists()
+
+
+def test_adapter_orders_each_vessel_track_and_counts_source_reversals(tmp_path: Path):
+    source = tmp_path / "source.csv"
+    source.write_text(
+        HEADER + row(time="2024-01-01 12:01:00") + row(time="2024-01-01 12:00:00"),
+        encoding="utf-8",
+    )
+    output = tmp_path / "output.csv"
+    manifest = convert(source, output, tmp_path / "manifest.json",
+                       bbox=(-71.5, 41.5, -69.0, 43.5), expected_date=date(2024, 1, 1))
+
+    with output.open(newline="", encoding="utf-8") as converted:
+        rows = list(csv.DictReader(converted))
+    assert [record["timestamp"] for record in rows] == [
+        "2024-01-01T12:00:00Z", "2024-01-01T12:01:00Z",
+    ]
+    assert manifest["counts"]["non_monotonic_source_order"] == 1

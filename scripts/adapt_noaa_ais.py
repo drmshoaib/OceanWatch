@@ -95,18 +95,18 @@ def convert(
         raise FileExistsError("Output and manifest paths must be new")
     counts: Counter[str] = Counter()
     seen: dict[tuple[str, str], tuple[float, float]] = {}
+    last_time_by_mmsi: dict[str, str] = {}
+    selected_rows: list[dict[str, object]] = []
     west, south, east, north = bbox
     output_path.parent.mkdir(parents=True, exist_ok=True)
     manifest_path.parent.mkdir(parents=True, exist_ok=True)
 
     try:
-        with open_source(source_path) as source, output_path.open("w", encoding="utf-8", newline="") as target:
+        with open_source(source_path) as source:
             reader = csv.DictReader(source)
             missing = SOURCE_COLUMNS - set(reader.fieldnames or ())
             if missing:
                 raise ValueError(f"NOAA AIS source is missing columns: {', '.join(sorted(missing))}")
-            writer = csv.DictWriter(target, fieldnames=OUTPUT_COLUMNS, lineterminator="\n")
-            writer.writeheader()
             for row in reader:
                 counts["source_rows"] += 1
                 try:
@@ -162,10 +162,13 @@ def convert(
                     if seen[identity] != (longitude, latitude):
                         counts["conflicting_duplicate"] += 1
                     continue
-                if len(seen) >= max_rows or target.tell() >= max_bytes:
+                if len(seen) >= max_rows:
                     counts["over_limit"] += 1
                     continue
                 seen[identity] = (longitude, latitude)
+                if mmsi in last_time_by_mmsi and utc_time < last_time_by_mmsi[mmsi]:
+                    counts["non_monotonic_source_order"] += 1
+                last_time_by_mmsi[mmsi] = utc_time
                 heading = clean_text(row["heading"])
                 if heading:
                     try:
@@ -175,7 +178,7 @@ def convert(
                     except ValueError:
                         heading = ""
                         counts["invalid_heading"] += 1
-                writer.writerow({
+                selected_rows.append({
                     "vessel_id": mmsi,
                     "timestamp": utc_time,
                     "latitude": latitude,
@@ -190,10 +193,17 @@ def convert(
                     "navigational_status": clean_text(row["status"]),
                 })
                 counts["output_rows"] += 1
-        if counts["over_limit"] or output_path.stat().st_size > max_bytes:
+        if counts["over_limit"]:
             raise ValueError("Selected data exceeds the configured row or byte limit; narrow the bbox or date")
         if counts["output_rows"] == 0:
             raise ValueError("No valid AIS rows matched the requested date, bbox and vessel type")
+        selected_rows.sort(key=lambda item: (str(item["vessel_id"]), str(item["timestamp"])))
+        with output_path.open("w", encoding="utf-8", newline="") as target:
+            writer = csv.DictWriter(target, fieldnames=OUTPUT_COLUMNS, lineterminator="\n")
+            writer.writeheader()
+            writer.writerows(selected_rows)
+        if output_path.stat().st_size > max_bytes:
+            raise ValueError("Selected data exceeds the configured row or byte limit; narrow the bbox or date")
         manifest: dict[str, object] = {
             "source_name": source_path.name,
             "source_url": source_url,
