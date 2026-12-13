@@ -2,11 +2,11 @@
 
 The Streamlit dashboard is a standalone local interface for the existing OceanWatchAI C++ analysis engine. It accepts AIS CSV data, optional protected-area data, and a built-in or uploaded scoring configuration. It then presents fleet risk rankings, map tracks, event evidence, vessel details, provenance, and downloadable reports.
 
-The dashboard opens with the packaged synthetic demonstration results, so its review workflow can be inspected before a native engine executable is available. Running a new analysis still requires a locally compiled OceanWatchAI engine.
+The dashboard runs the packaged synthetic sample when it opens. On Linux, it builds the C++ engine in a temporary directory if no executable is present. On macOS and Windows, build the engine before starting the app.
 
 ## Setup
 
-Build the engine first. On macOS or Linux with Ninja:
+On macOS or Windows, build the engine first. For example, on macOS with Ninja:
 
 ```bash
 cmake --preset ninja-debug
@@ -44,6 +44,12 @@ On Windows PowerShell:
 $env:OCEANWATCHAI_ENGINE_EXE = "C:\absolute\path\to\OceanWatchAI.exe"
 streamlit run streamlit_app.py
 ```
+
+## Streamlit Community Cloud
+
+Deploy `streamlit_app.py` from the repository root. Community Cloud installs the root `requirements.txt` and `packages.txt`. The first visit compiles the engine from the pinned C++ dependency, then runs the synthetic sample. Later sessions in the same container reuse that build. The app processes uploads in a temporary directory and holds the report in the current session. Community Cloud can restart the container, so these reports are not persistent.
+
+The CI `Streamlit clean checkout` job installs the declared packages, builds the engine without a pre-existing executable, loads the sample, and runs a new analysis through Streamlit's app test interface. This deployment remains a public demonstration; do not upload confidential AIS data.
 
 ## Workflow
 
