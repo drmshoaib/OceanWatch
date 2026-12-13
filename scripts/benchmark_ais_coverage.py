@@ -12,11 +12,13 @@ from collections import Counter, defaultdict
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from scripts.benchmark_noaa_baseline import payload_hash
-
-
 SEED = "oceanwatchai-phase2-coverage-v1"
 VARIANTS = ("baseline", "retain_75_percent", "retain_50_percent", "two_hour_midpoint_gap")
+
+
+def payload_hash(report: dict) -> str:
+    payload = {name: report[name] for name in ("summary", "vessels", "events", "warnings")}
+    return hashlib.sha256(json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
 
 def file_sha256(path: Path) -> str:
