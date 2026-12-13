@@ -1,10 +1,10 @@
 #include "oceanwatchai/ProtectedAreaProximity.hpp"
 
 #include "oceanwatchai/GeospatialUtils.hpp"
+#include "oceanwatchai/NumericParsing.hpp"
 #include "oceanwatchai/PolygonGeometry.hpp"
 
 #include <array>
-#include <charconv>
 #include <cmath>
 #include <cstddef>
 #include <fstream>
@@ -13,7 +13,6 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
-#include <system_error>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -129,11 +128,7 @@ constexpr std::array<std::string_view, 4> kRequiredColumns{
     }
 
     double result = 0.0;
-    const auto* begin = trimmed.data();
-    const auto* end = begin + trimmed.size();
-    const auto [next, error] = std::from_chars(begin, end, result);
-
-    if (error != std::errc{} || next != end || !std::isfinite(result)) {
+    if (!detail::parse_finite_number(trimmed, result)) {
         throw ProtectedAreaCsvError{line_error(line_number, "invalid numeric field: " + std::string{column_name})};
     }
 

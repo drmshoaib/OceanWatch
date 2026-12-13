@@ -76,6 +76,27 @@ jobs:
         run: npm run build
         working-directory: frontend
 
+  streamlit-deployment:
+    name: Streamlit clean checkout
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container: python:3.11-bullseye
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install declared Linux packages
+        run: |
+          apt-get update
+          apt-get install -y $(cat packages.txt)
+
+      - name: Install Streamlit dependencies
+        run: python -m pip install -r requirements.txt
+
+      - name: Verify engine build and analyst workflow
+        run: python scripts/check_streamlit_deployment.py
+
   docker-demo:
     name: Docker demo
     runs-on: ubuntu-latest

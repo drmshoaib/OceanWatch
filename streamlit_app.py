@@ -15,12 +15,12 @@ if str(BACKEND_ROOT) not in sys.path:
     sys.path.insert(0, str(BACKEND_ROOT))
 
 from oceanwatch_backend.profiles import list_scoring_profiles  # noqa: E402
-from oceanwatch_backend.runner import EngineExecutableNotFoundError, EngineRunner  # noqa: E402
+from oceanwatch_backend.runner import EngineExecutableNotFoundError  # noqa: E402
 from oceanwatch_backend.streamlit_support import (  # noqa: E402
     AnalysisBundle,
     AnalysisExecutionError,
     UploadedAsset,
-    configured_engine_path,
+    ensure_streamlit_engine,
     filter_vessels,
     load_packaged_demo,
     map_centre,
@@ -48,9 +48,11 @@ def main() -> None:
 
     if "analysis_bundle" not in st.session_state:
         try:
-            st.session_state.analysis_bundle = load_packaged_demo(REPO_ROOT)
+            st.session_state.analysis_bundle = load_packaged_demo(
+                REPO_ROOT, engine_executable=engine_path
+            )
             st.session_state.analysis_source = "Packaged demonstration"
-        except AnalysisExecutionError:
+        except (AnalysisExecutionError, EngineExecutableNotFoundError, OSError):
             st.session_state.analysis_bundle = None
             st.session_state.analysis_source = "No analysis loaded"
 
@@ -78,7 +80,7 @@ def _header(engine_path: Path | None, engine_error: str | None) -> None:
         if engine_path is not None:
             st.success(f"Engine ready\n\n`{engine_path.name}`")
         else:
-            st.warning("Demo mode\n\nBuild the C++ engine to run new files.")
+            st.warning("Analysis engine unavailable")
             if engine_error:
                 st.caption(engine_error)
 
@@ -86,6 +88,7 @@ def _header(engine_path: Path | None, engine_error: str | None) -> None:
 def _analysis_controls(profiles: list[Any], engine_path: Path | None) -> None:
     with st.sidebar:
         st.header("New analysis")
+        st.caption("Public demo. Upload only data you may share. Session results are temporary.")
         source = st.radio(
             "AIS source",
             ["Packaged sample", "Upload CSV"],
@@ -154,10 +157,12 @@ def _analysis_controls(profiles: list[Any], engine_path: Path | None) -> None:
         st.write(st.session_state.get("analysis_source", "No analysis loaded"))
         if st.button("Restore packaged demo", width="stretch"):
             try:
-                st.session_state.analysis_bundle = load_packaged_demo(REPO_ROOT)
+                st.session_state.analysis_bundle = load_packaged_demo(
+                    REPO_ROOT, engine_executable=engine_path
+                )
                 st.session_state.analysis_source = "Packaged demonstration"
                 st.rerun()
-            except AnalysisExecutionError as exc:
+            except (AnalysisExecutionError, EngineExecutableNotFoundError, OSError) as exc:
                 st.error(str(exc))
 
 
@@ -415,10 +420,10 @@ def _config_asset(selected_label: str, profiles: dict[str, Any], upload: Any) ->
 
 
 def _engine_status() -> tuple[Path | None, str | None]:
-    runner = EngineRunner(REPO_ROOT, engine_executable=configured_engine_path())
     try:
-        return runner.resolve_executable(), None
-    except EngineExecutableNotFoundError as exc:
+        with st.spinner("Preparing the analysis engine…"):
+            return ensure_streamlit_engine(REPO_ROOT), None
+    except (AnalysisExecutionError, EngineExecutableNotFoundError) as exc:
         return None, str(exc)
 
 

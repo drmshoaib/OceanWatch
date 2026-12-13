@@ -1,9 +1,9 @@
 #include "oceanwatchai/AisCsvLoader.hpp"
 
 #include "oceanwatchai/GeospatialUtils.hpp"
+#include "oceanwatchai/NumericParsing.hpp"
 
 #include <array>
-#include <charconv>
 #include <cmath>
 #include <fstream>
 #include <initializer_list>
@@ -14,7 +14,6 @@
 #include <sstream>
 #include <string>
 #include <string_view>
-#include <system_error>
 #include <unordered_set>
 #include <unordered_map>
 #include <utility>
@@ -143,11 +142,7 @@ constexpr double kUnrealisticSpeedWarningKnots = 80.0;
     }
 
     double result = 0.0;
-    const auto* begin = trimmed.data();
-    const auto* end = begin + trimmed.size();
-    const auto [next, error] = std::from_chars(begin, end, result);
-
-    if (error != std::errc{} || next != end || !std::isfinite(result)) {
+    if (!detail::parse_finite_number(trimmed, result)) {
         throw CsvLoadError{
             line_error(line_number, "invalid numeric field: " + std::string{column_name}),
             "ais_invalid_numeric_value",

@@ -1,0 +1,2 @@
+-r requirements-streamlit.txt
+cmake>=3.21,<4

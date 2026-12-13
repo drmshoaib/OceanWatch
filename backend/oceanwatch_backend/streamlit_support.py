@@ -1,15 +1,19 @@
 from __future__ import annotations
 
 import copy
+import hashlib
 import json
 import os
+import shutil
+import subprocess
+import sys
 import tempfile
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Iterable
 
-from .runner import EngineRunRequest, EngineRunner
+from .runner import EngineExecutableNotFoundError, EngineRunRequest, EngineRunner
 
 
 MAX_AIS_UPLOAD_BYTES = 100 * 1024 * 1024
@@ -42,6 +46,65 @@ class AnalysisBundle:
 def configured_engine_path() -> Path | None:
     value = os.environ.get("OCEANWATCHAI_ENGINE_EXE")
     return Path(value).expanduser().resolve() if value else None
+
+
+def ensure_streamlit_engine(repo_root: Path) -> Path:
+    """Use an existing engine, or build one for a Linux Streamlit checkout."""
+    repo_root = Path(repo_root).resolve()
+    configured = configured_engine_path()
+    runner = EngineRunner(repo_root, engine_executable=configured)
+    try:
+        return runner.resolve_executable()
+    except EngineExecutableNotFoundError:
+        if configured is not None or sys.platform != "linux":
+            raise
+
+    if not shutil.which("cmake") or not shutil.which("c++"):
+        raise AnalysisExecutionError(
+            "The analysis engine is missing. Install the Linux build packages "
+            "listed in packages.txt, or set OCEANWATCHAI_ENGINE_EXE."
+        )
+
+    source_files = [repo_root / "CMakeLists.txt"]
+    source_files.extend(sorted((repo_root / "src").glob("*.cpp")))
+    source_files.extend(sorted((repo_root / "include").rglob("*.hpp")))
+    source_hash = hashlib.sha256()
+    for path in source_files:
+        source_hash.update(path.relative_to(repo_root).as_posix().encode("utf-8"))
+        source_hash.update(path.read_bytes())
+
+    build_dir = Path(tempfile.gettempdir()) / f"oceanwatchai-streamlit-{source_hash.hexdigest()[:16]}"
+    executable = build_dir / "OceanWatchAI"
+    build_dir.mkdir(parents=True, exist_ok=True)
+    import fcntl
+
+    with (build_dir / ".build.lock").open("w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if executable.is_file() and os.access(executable, os.X_OK):
+            return executable
+
+        commands = [
+            [
+                "cmake", "-S", str(repo_root), "-B", str(build_dir),
+                "-DCMAKE_BUILD_TYPE=Release", "-DOCEANWATCHAI_BUILD_TESTS=OFF",
+            ],
+            ["cmake", "--build", str(build_dir), "--target", "OceanWatchAI", "--parallel", "2"],
+        ]
+        for command in commands:
+            try:
+                result = subprocess.run(
+                    command, cwd=repo_root, capture_output=True, text=True,
+                    timeout=300, check=False,
+                )
+            except subprocess.TimeoutExpired as exc:
+                raise AnalysisExecutionError("The analysis engine build timed out after five minutes.") from exc
+            if result.returncode != 0:
+                detail = (result.stderr or result.stdout).strip()[-2000:]
+                raise AnalysisExecutionError(f"The analysis engine build failed: {detail}")
+
+        if not executable.is_file() or not os.access(executable, os.X_OK):
+            raise AnalysisExecutionError("The analysis engine build produced no executable.")
+        return executable
 
 
 def load_report_bundle(output_dir: Path, *, run_id: str | None = None) -> AnalysisBundle:
@@ -82,9 +145,21 @@ def load_report_bundle(output_dir: Path, *, run_id: str | None = None) -> Analys
     )
 
 
-def load_packaged_demo(repo_root: Path) -> AnalysisBundle:
-    output_dir = Path(repo_root) / "backend_data" / "demo-sample-run" / "outputs"
-    return load_report_bundle(output_dir, run_id="demo-sample-run")
+def load_packaged_demo(repo_root: Path, *, engine_executable: Path | None = None) -> AnalysisBundle:
+    repo_root = Path(repo_root)
+    sample_dir = repo_root / "data" / "sample"
+    return run_uploaded_analysis(
+        repo_root,
+        ais=UploadedAsset("sample_ais.csv", (sample_dir / "sample_ais.csv").read_bytes()),
+        protected_areas=UploadedAsset(
+            "protected_areas.geojson", (sample_dir / "protected_areas.geojson").read_bytes()
+        ),
+        config=UploadedAsset(
+            "default_config.json", (repo_root / "configs" / "default_config.json").read_bytes()
+        ),
+        engine_executable=engine_executable,
+        run_id="demo-sample-run",
+    )
 
 
 def run_uploaded_analysis(
