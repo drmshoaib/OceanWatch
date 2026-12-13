@@ -25,9 +25,11 @@ In [manual CI run 33](https://github.com/drmshoaib/OceanWatch/actions/runs/49079
 
 The two engine passes took 0.077 and 0.076 seconds on the CI runner. The child-process peak resident-memory upper bounds were 22,156 and 24,608 KiB. Both passes had payload SHA-256 `ca40dd3d8251feecff5d87b297426afd4d89716237c35ab2b19a065dfdb53d7b`. The preceding order-preserving trial gave the same aggregate event and risk-band counts but 4,774 `ais_non_monotonic_timestamp` warnings. The adapter now retains those reversals in its quality manifest and writes ordered tracks for the engine.
 
+In [NOAA workflow run 4](https://github.com/drmshoaib/OceanWatch/actions/runs/49119442426), the July baseline read all 32,698 normalised rows and analysed 169 vessels without input warnings. It produced 1,514 events: 76 AIS gaps, 812 high-turning clusters and 626 low-speed clusters. The risk bands were 150 Low, 18 Medium and 1 High; the highest score was 52.5528. Both passes had payload SHA-256 `40873ad66c18a382b63c8c44fab45f82a741f535bdf0558baca215ccc8cd6544`. They took 0.138 and 0.136 seconds; the recorded child-process peak resident-memory upper bound was 38,264 KiB. These are rule outputs for the selected extract, without independent activity labels.
+
 ## Observation coverage sensitivity
 
-[NOAA workflow run 1](https://github.com/drmshoaib/OceanWatch/actions/runs/49118657098) repeated the baseline and analysed three deterministic reductions of the same 16,888-row extract. The `retain_75_percent` and `retain_50_percent` cases use a fixed SHA-256 selection rule for each MMSI and timestamp. The gap case removes observations in a two-hour window centred on each vessel's observed time span. Both endpoints of every track are retained, so all 67 vessels remain in each case. The workflow ran every variant twice and matched the summary, vessel, event and warning payload hashes between passes. Its artifact contains the input hashes and aggregate results; it contains no AIS rows or vessel reports.
+[NOAA workflow run 1](https://github.com/drmshoaib/OceanWatch/actions/runs/49118657098) and [run 4](https://github.com/drmshoaib/OceanWatch/actions/runs/49119442426) repeated the baselines and analysed three deterministic reductions of each day's extract. The `retain_75_percent` and `retain_50_percent` cases use a fixed SHA-256 selection rule for each MMSI and timestamp. The gap case removes observations in a two-hour window centred on each vessel's observed time span. Both endpoints of every track are retained, so the vessel set is unchanged within each day. The workflow ran every variant twice and matched the summary, vessel, event and warning payload hashes between passes. Its artifact contains the input hashes and aggregate results; it contains no AIS rows or vessel reports.
 
 | Input | Rows retained | Events | Vessels changing band | Baseline top 10 retained | Median absolute score change | Maximum absolute score change |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -38,4 +40,15 @@ The two engine passes took 0.077 and 0.076 seconds on the CI runner. The child-p
 
 AIS-gap events rose from 20 in the baseline to 22, 24 and 58 respectively. Turning and low-speed cluster counts fell as observations were removed. Under the two-hour gap, the number of Medium-band vessels rose from 6 to 11. These are controlled missingness tests on one day's observed tracks. They show that the current ranking depends materially on AIS coverage for some vessels; they do not measure detection accuracy or represent the true distribution of transmission gaps.
 
-Interpretation remains limited by one day of terrestrial receiver coverage, the selection of AIS type 30, missing or incorrect vessel identity attributes, and absent reference labels. NOAA's InPort record documents receiver and transmission effects on data presence. This run did not include protected-area boundaries. A useful detection assessment needs longer periods, multiple regions and independent review labels. The Phase 2 completion check remains open until those comparisons and protected-area geometry effects have been measured.
+The same perturbations on 1 July gave:
+
+| Input | Rows retained | Events | Vessels changing band | Baseline top 10 retained | Median absolute score change | Maximum absolute score change |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Baseline | 32,698 | 1,514 | 0 | 10 | 0 | 0 |
+| 75% retention | 24,650 | 1,260 | 5 | 7 | 0.308 | 16.787 |
+| 50% retention | 16,468 | 943 | 12 | 7 | 0.827 | 20.019 |
+| Two-hour gap | 27,523 | 1,240 | 18 | 3 | 7.711 | 48.441 |
+
+July AIS-gap events rose from 76 to 85, 92 and 179 respectively. The two-hour gap changed more bands and more of the top ten than the same perturbation in January. This comparison measures sensitivity within each day's observed vessel set; the two days contain different vessels and have different receiver coverage.
+
+Interpretation remains limited by two isolated days of terrestrial receiver coverage in one region, the selection of AIS type 30, missing or incorrect vessel identity attributes, and absent reference labels. NOAA's InPort record documents receiver and transmission effects on data presence. These runs did not include protected-area boundaries. A useful detection assessment needs longer periods, multiple regions and independent review labels. The Phase 2 completion check remains open until those comparisons and protected-area geometry effects have been measured.
