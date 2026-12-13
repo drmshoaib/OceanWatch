@@ -17,7 +17,7 @@ python scripts/adapt_noaa_ais.py /path/to/ais-2024-01-01.csv.zst \
   --source-url=https://noaaocm.blob.core.windows.net/ais/csv2/csv2024/ais-2024-01-01.csv.zst
 ```
 
-The manually triggered `NOAA AIS baseline` CI job downloads the same source, checks its hash, builds the C++ engine, analyses the normalised CSV twice and saves only the ingestion manifest and aggregate benchmark results. The benchmark compares summary, vessel, event and warning payloads across runs and records wall time and peak resident memory on the Linux runner. No per-vessel report or raw AIS file is retained as an artifact.
+The `NOAA AIS baseline` workflow runs when relevant analysis code changes and can also be started manually. It downloads the same source, checks its hash, builds the C++ engine, analyses the normalised CSV twice and saves only the ingestion manifest and aggregate benchmark results. The benchmark compares summary, vessel, event and warning payloads across runs and records wall time and peak resident memory on the Linux runner. No per-vessel report or raw AIS file is retained as an artifact.
 
 In [manual CI run 33](https://github.com/drmshoaib/OceanWatch/actions/runs/49079260452), OceanWatchAI 0.1.0 read all 16,888 normalised rows and analysed 67 vessels without input warnings. It produced 852 events: 20 AIS gaps, 465 high-turning clusters and 367 low-speed clusters. The risk bands were 61 Low and 6 Medium, with a highest score of 41.7130. These are outputs of the configured rules on this extract; no independent labels were available to assess their correctness.
 
