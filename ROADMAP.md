@@ -28,6 +28,8 @@ A separate [single-organisation deployment](docs/private_deployment.md) adds HTT
 
 Select a permitted historical AIS source, one region and a bounded time interval. Record the data licence, source version, download method and input hashes. Build a source-specific adapter as needed and check identifiers, coordinates, timestamps, missing fields, duplicates and observation gaps. Add chunked ingestion if the measured data volume warrants it.
 
+The first bounded ingestion check uses NOAA's 1 January 2024 AIS file and a Gulf of Maine fishing-vessel subset. The [experiment record](docs/noaa_ais_baseline.md) gives the source, filtering rules, hashes and row counts. A manual CI job runs the C++ baseline twice without publishing raw AIS data.
+
 Freeze the deterministic scoring configuration for the experiment. Record throughput, peak memory, reproducibility and sensitivity to incomplete or irregular observations. Define vessel-type or peer-group baselines where the data supports them. Assess whether the existing endpoint approximation is sufficient for the chosen protected-area analysis. If it is material to the results, add segment-intersection tests before interpreting time inside an area.
 
 **Completion check.** A second run reproduces the baseline features and scores from the recorded inputs and config, with a data manifest, validation summary and benchmark results.

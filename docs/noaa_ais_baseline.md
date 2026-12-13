@@ -1,0 +1,26 @@
+# NOAA AIS baseline experiment
+
+Updated 13 December 2026. This is the first real-data ingestion check for Phase 2 of the [roadmap](../ROADMAP.md). It tests the deterministic engine on a bounded public extract. It does not establish detection accuracy or a learned anomaly model.
+
+The source is NOAA Office for Coastal Management's [Nationwide AIS 2024](https://www.fisheries.noaa.gov/inport/item/73064). Its InPort record states no access constraint and a use constraint of coastal and ocean planning. The daily CSV files are distributed through the [NOAA 2024 index](https://noaaocm.blob.core.windows.net/ais/csv2/csv2024/index.html). This experiment uses `ais-2024-01-01.csv.zst`, whose downloaded SHA-256 is `04e80b2f2896f51a7623e098eb48503b95786c9badf06550ce9e7d418654cb2d`. The raw file is kept outside the repository and is not uploaded as a CI artifact. Product use and redistribution of any source data require a separate licence review.
+
+The adapter selects records on 1 January 2024 within longitude −71.5 to −69.0 and latitude 41.5 to 43.5, then keeps AIS vessel type 30 (fishing). It converts NOAA's `base_date_time`, `sog` and `cog` fields to the engine's UTC timestamp, speed and course columns. Rows with invalid MMSI, coordinates, timestamp, speed or course are counted and excluded. AIS unavailable values `sog = 102.3` and `cog = 360` are excluded. Repeated MMSI–timestamp pairs are counted, with conflicting positions counted separately. The adapter counts source-order reversals and writes each vessel's records in timestamp order. It bounds the output at 100,000 rows and 64 MiB. The output contains no inferred fishing activity labels.
+
+The local conversion read 7,293,408 source rows. Of 76,213 rows inside the bounding box, 19,385 had vessel type 30. The adapter excluded 2,497 rows for unavailable or invalid speed or course and wrote 16,888 rows from 67 MMSIs. It counted 4,774 source-order reversals. The ordered CSV is 1,596,616 bytes with SHA-256 `9d84f142a6cf8a9b6145e3c6a646cd05e3771c96c601e80f5c2fb1b6f47f5bec`. These are ingestion counts for one winter day, not estimates of fishing fleet size or model performance.
+
+To repeat the conversion, download the named source file from NOAA, verify its SHA-256, install `zstd`, then run:
+
+```bash
+python scripts/adapt_noaa_ais.py /path/to/ais-2024-01-01.csv.zst \
+  /tmp/noaa-gulf-2024-01-01.csv /tmp/noaa-gulf-2024-01-01.manifest.json \
+  --bbox=-71.5,41.5,-69.0,43.5 --date=2024-01-01 --vessel-type=30 \
+  --source-url=https://noaaocm.blob.core.windows.net/ais/csv2/csv2024/ais-2024-01-01.csv.zst
+```
+
+The manually triggered `NOAA AIS baseline` CI job downloads the same source, checks its hash, builds the C++ engine, analyses the normalised CSV twice and saves only the ingestion manifest and aggregate benchmark results. The benchmark compares summary, vessel, event and warning payloads across runs and records wall time and peak resident memory on the Linux runner. No per-vessel report or raw AIS file is retained as an artifact.
+
+In [manual CI run 33](https://github.com/drmshoaib/OceanWatch/actions/runs/49079260452), OceanWatchAI 0.1.0 read all 16,888 normalised rows and analysed 67 vessels without input warnings. It produced 852 events: 20 AIS gaps, 465 high-turning clusters and 367 low-speed clusters. The risk bands were 61 Low and 6 Medium, with a highest score of 41.7130. These are outputs of the configured rules on this extract; no independent labels were available to assess their correctness.
+
+The two engine passes took 0.077 and 0.076 seconds on the CI runner. The child-process peak resident-memory upper bounds were 22,156 and 24,608 KiB. Both passes had payload SHA-256 `ca40dd3d8251feecff5d87b297426afd4d89716237c35ab2b19a065dfdb53d7b`. The preceding order-preserving trial gave the same aggregate event and risk-band counts but 4,774 `ais_non_monotonic_timestamp` warnings. The adapter now retains those reversals in its quality manifest and writes ordered tracks for the engine.
+
+Interpretation remains limited by one day of terrestrial receiver coverage, the selection of AIS type 30, missing or incorrect vessel identity attributes, and absent reference labels. NOAA's InPort record documents receiver and transmission effects on data presence. This run did not include protected-area boundaries. A useful detection assessment needs longer periods, multiple regions, coverage checks and independent review labels. The Phase 2 completion check remains open until those comparisons and protected-area geometry effects have been measured.

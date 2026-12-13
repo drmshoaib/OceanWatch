@@ -66,7 +66,7 @@ jobs:
         run: python -m pip install -r backend/requirements.txt
 
       - name: Run backend tests
-        run: python -m pytest backend/tests
+        run: python -m pytest backend/tests scripts/tests
 
       - name: Install frontend dependencies
         run: npm ci
@@ -223,3 +223,62 @@ jobs:
         run: |
           COMPOSE_PROJECT_NAME=oceanwatch-restore docker compose --env-file .env.production -f docker-compose.production.yml down --volumes
           docker compose --env-file .env.production -f docker-compose.production.yml down --volumes
+
+  real-ais-baseline:
+    name: NOAA AIS baseline (manual)
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install zstd
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y zstd
+
+      - name: Download and verify the permitted NOAA day
+        run: |
+          curl --fail --location --retry 3 --output "$RUNNER_TEMP/ais-2024-01-01.csv.zst" \
+            https://noaaocm.blob.core.windows.net/ais/csv2/csv2024/ais-2024-01-01.csv.zst
+          printf '%s  %s\n' \
+            04e80b2f2896f51a7623e098eb48503b95786c9badf06550ce9e7d418654cb2d \
+            "$RUNNER_TEMP/ais-2024-01-01.csv.zst" | sha256sum --check
+
+      - name: Convert a bounded Gulf of Maine fishing extract
+        run: |
+          python scripts/adapt_noaa_ais.py \
+            "$RUNNER_TEMP/ais-2024-01-01.csv.zst" \
+            "$RUNNER_TEMP/noaa-gulf-2024-01-01.csv" \
+            "$RUNNER_TEMP/noaa-gulf-2024-01-01.manifest.json" \
+            --bbox=-71.5,41.5,-69.0,43.5 --date=2024-01-01 --vessel-type=30 \
+            --source-url=https://noaaocm.blob.core.windows.net/ais/csv2/csv2024/ais-2024-01-01.csv.zst
+
+      - name: Build the C++ engine
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DOCEANWATCHAI_BUILD_TESTS=OFF
+          cmake --build build --target OceanWatchAI --parallel
+
+      - name: Measure and repeat the baseline
+        run: |
+          python scripts/benchmark_noaa_baseline.py \
+            build/OceanWatchAI "$RUNNER_TEMP/noaa-gulf-2024-01-01.csv" \
+            configs/default_config.json "$RUNNER_TEMP/noaa-baseline-runs" \
+            "$RUNNER_TEMP/noaa-gulf-2024-01-01.manifest.json" \
+            "$RUNNER_TEMP/noaa-baseline-result.json"
+
+      - name: Save aggregate evidence only
+        uses: actions/upload-artifact@v4
+        with:
+          name: NOAA-AIS-baseline
+          path: |
+            ${{ runner.temp }}/noaa-gulf-2024-01-01.manifest.json
+            ${{ runner.temp }}/noaa-baseline-result.json
+          if-no-files-found: error
