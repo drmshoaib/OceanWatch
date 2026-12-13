@@ -33,7 +33,7 @@ def benchmark(engine: Path, ais: Path, config: Path, output_dir: Path, manifest_
         run_dir.mkdir()
         command = [
             str(engine), "--ais", str(ais), "--config", str(config),
-            "--run-id", "noaa-gulf-2024-01-01",
+            "--run-id", f"noaa-gulf-{manifest['expected_date']}",
             "--csv-output", str(run_dir / "risk_report.csv"),
             "--markdown-output", str(run_dir / "risk_report.md"),
             "--json-output", str(run_dir / "risk_report.json"),

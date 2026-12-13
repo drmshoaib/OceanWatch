@@ -28,7 +28,7 @@ A separate [single-organisation deployment](docs/private_deployment.md) adds HTT
 
 Select a permitted historical AIS source, one region and a bounded time interval. Record the data licence, source version, download method and input hashes. Build a source-specific adapter as needed and check identifiers, coordinates, timestamps, missing fields, duplicates and observation gaps. Add chunked ingestion if the measured data volume warrants it.
 
-The first bounded ingestion check uses NOAA's 1 January 2024 AIS file and a Gulf of Maine fishing-vessel subset. The [experiment record](docs/noaa_ais_baseline.md) gives the source, filtering rules, hashes and row counts. A separate NOAA workflow runs when the relevant analysis code changes and can also be started manually. It checks repeatability without publishing raw AIS data.
+The bounded ingestion checks use NOAA's 1 January and 1 July 2024 AIS files and the same Gulf of Maine fishing-vessel filter. The [experiment record](docs/noaa_ais_baseline.md) gives the sources, filtering rules, hashes and row counts. A separate NOAA workflow runs when the relevant analysis code changes and can also be started manually. It checks repeatability without publishing raw AIS data.
 
 The first coverage test compares the baseline with deterministic 75% and 50% observation retention and a two-hour gap per vessel. The results in the experiment record show score and ranking changes for this day. Broader periods and regions remain to be checked.
 

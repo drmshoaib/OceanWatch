@@ -70,6 +70,38 @@ jobs:
             configs/default_config.json "$RUNNER_TEMP/noaa-gulf-2024-01-01.manifest.json" \
             "$RUNNER_TEMP/noaa-coverage-runs" "$RUNNER_TEMP/noaa-coverage-result.json"
 
+      - name: Download and verify the July NOAA day
+        run: |
+          curl --fail --location --retry 3 --output "$RUNNER_TEMP/ais-2024-07-01.csv.zst" \
+            https://noaaocm.blob.core.windows.net/ais/csv2/csv2024/ais-2024-07-01.csv.zst
+          printf '%s  %s\n' \
+            44d67c37f2b35f8e4cb33e802c0285646710edf6bd3f0e31720d69ab10d44c3b \
+            "$RUNNER_TEMP/ais-2024-07-01.csv.zst" | sha256sum --check
+
+      - name: Convert the July Gulf of Maine extract
+        run: |
+          python scripts/adapt_noaa_ais.py \
+            "$RUNNER_TEMP/ais-2024-07-01.csv.zst" \
+            "$RUNNER_TEMP/noaa-gulf-2024-07-01.csv" \
+            "$RUNNER_TEMP/noaa-gulf-2024-07-01.manifest.json" \
+            --bbox=-71.5,41.5,-69.0,43.5 --date=2024-07-01 --vessel-type=30 \
+            --source-url=https://noaaocm.blob.core.windows.net/ais/csv2/csv2024/ais-2024-07-01.csv.zst
+
+      - name: Measure and repeat the July baseline
+        run: |
+          python scripts/benchmark_noaa_baseline.py \
+            build/OceanWatchAI "$RUNNER_TEMP/noaa-gulf-2024-07-01.csv" \
+            configs/default_config.json "$RUNNER_TEMP/noaa-july-baseline-runs" \
+            "$RUNNER_TEMP/noaa-gulf-2024-07-01.manifest.json" \
+            "$RUNNER_TEMP/noaa-july-baseline-result.json"
+
+      - name: Measure July AIS coverage sensitivity
+        run: |
+          python -m scripts.benchmark_ais_coverage \
+            build/OceanWatchAI "$RUNNER_TEMP/noaa-gulf-2024-07-01.csv" \
+            configs/default_config.json "$RUNNER_TEMP/noaa-gulf-2024-07-01.manifest.json" \
+            "$RUNNER_TEMP/noaa-july-coverage-runs" "$RUNNER_TEMP/noaa-july-coverage-result.json"
+
       - name: Save aggregate evidence only
         uses: actions/upload-artifact@v4
         with:
@@ -78,4 +110,7 @@ jobs:
             ${{ runner.temp }}/noaa-gulf-2024-01-01.manifest.json
             ${{ runner.temp }}/noaa-baseline-result.json
             ${{ runner.temp }}/noaa-coverage-result.json
+            ${{ runner.temp }}/noaa-gulf-2024-07-01.manifest.json
+            ${{ runner.temp }}/noaa-july-baseline-result.json
+            ${{ runner.temp }}/noaa-july-coverage-result.json
           if-no-files-found: error
