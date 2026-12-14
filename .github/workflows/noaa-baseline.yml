@@ -102,6 +102,56 @@ jobs:
             configs/default_config.json "$RUNNER_TEMP/noaa-gulf-2024-07-01.manifest.json" \
             "$RUNNER_TEMP/noaa-july-coverage-runs" "$RUNNER_TEMP/noaa-july-coverage-result.json"
 
+      - name: Convert the January central California extract
+        run: |
+          python scripts/adapt_noaa_ais.py \
+            "$RUNNER_TEMP/ais-2024-01-01.csv.zst" \
+            "$RUNNER_TEMP/noaa-california-2024-01-01.csv" \
+            "$RUNNER_TEMP/noaa-california-2024-01-01.manifest.json" \
+            --bbox=-123.5,36.0,-120.0,39.0 --date=2024-01-01 --vessel-type=30 \
+            --source-url=https://noaaocm.blob.core.windows.net/ais/csv2/csv2024/ais-2024-01-01.csv.zst
+
+      - name: Measure and repeat the January California baseline
+        run: |
+          python scripts/benchmark_noaa_baseline.py \
+            build/OceanWatchAI "$RUNNER_TEMP/noaa-california-2024-01-01.csv" \
+            configs/default_config.json "$RUNNER_TEMP/noaa-california-january-baseline-runs" \
+            "$RUNNER_TEMP/noaa-california-2024-01-01.manifest.json" \
+            "$RUNNER_TEMP/noaa-california-january-baseline-result.json"
+
+      - name: Measure January California AIS coverage sensitivity
+        run: |
+          python -m scripts.benchmark_ais_coverage \
+            build/OceanWatchAI "$RUNNER_TEMP/noaa-california-2024-01-01.csv" \
+            configs/default_config.json "$RUNNER_TEMP/noaa-california-2024-01-01.manifest.json" \
+            "$RUNNER_TEMP/noaa-california-january-coverage-runs" \
+            "$RUNNER_TEMP/noaa-california-january-coverage-result.json"
+
+      - name: Convert the July central California extract
+        run: |
+          python scripts/adapt_noaa_ais.py \
+            "$RUNNER_TEMP/ais-2024-07-01.csv.zst" \
+            "$RUNNER_TEMP/noaa-california-2024-07-01.csv" \
+            "$RUNNER_TEMP/noaa-california-2024-07-01.manifest.json" \
+            --bbox=-123.5,36.0,-120.0,39.0 --date=2024-07-01 --vessel-type=30 \
+            --source-url=https://noaaocm.blob.core.windows.net/ais/csv2/csv2024/ais-2024-07-01.csv.zst
+
+      - name: Measure and repeat the July California baseline
+        run: |
+          python scripts/benchmark_noaa_baseline.py \
+            build/OceanWatchAI "$RUNNER_TEMP/noaa-california-2024-07-01.csv" \
+            configs/default_config.json "$RUNNER_TEMP/noaa-california-july-baseline-runs" \
+            "$RUNNER_TEMP/noaa-california-2024-07-01.manifest.json" \
+            "$RUNNER_TEMP/noaa-california-july-baseline-result.json"
+
+      - name: Measure July California AIS coverage sensitivity
+        run: |
+          python -m scripts.benchmark_ais_coverage \
+            build/OceanWatchAI "$RUNNER_TEMP/noaa-california-2024-07-01.csv" \
+            configs/default_config.json "$RUNNER_TEMP/noaa-california-2024-07-01.manifest.json" \
+            "$RUNNER_TEMP/noaa-california-july-coverage-runs" \
+            "$RUNNER_TEMP/noaa-california-july-coverage-result.json"
+
       - name: Save aggregate evidence only
         uses: actions/upload-artifact@v4
         with:
@@ -113,4 +163,10 @@ jobs:
             ${{ runner.temp }}/noaa-gulf-2024-07-01.manifest.json
             ${{ runner.temp }}/noaa-july-baseline-result.json
             ${{ runner.temp }}/noaa-july-coverage-result.json
+            ${{ runner.temp }}/noaa-california-2024-01-01.manifest.json
+            ${{ runner.temp }}/noaa-california-january-baseline-result.json
+            ${{ runner.temp }}/noaa-california-january-coverage-result.json
+            ${{ runner.temp }}/noaa-california-2024-07-01.manifest.json
+            ${{ runner.temp }}/noaa-california-july-baseline-result.json
+            ${{ runner.temp }}/noaa-california-july-coverage-result.json
           if-no-files-found: error
