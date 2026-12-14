@@ -1,12 +1,16 @@
 # NOAA AIS baseline experiment
 
-Updated 13 December 2026. This is the first real-data ingestion check for Phase 2 of the [roadmap](../ROADMAP.md). It tests the deterministic engine on a bounded public extract. It does not establish detection accuracy or a learned anomaly model.
+Updated 14 December 2026. This is the real-data ingestion record for Phase 2 of the [roadmap](../ROADMAP.md). It tests the deterministic engine on bounded public extracts. It does not establish detection accuracy or a learned anomaly model.
 
-The source is NOAA Office for Coastal Management's [Nationwide AIS 2024](https://www.fisheries.noaa.gov/inport/item/73064). Its InPort record states no access constraint and a use constraint of coastal and ocean planning. The daily CSV files are distributed through the [NOAA 2024 index](https://noaaocm.blob.core.windows.net/ais/csv2/csv2024/index.html). This experiment uses `ais-2024-01-01.csv.zst`, whose downloaded SHA-256 is `04e80b2f2896f51a7623e098eb48503b95786c9badf06550ce9e7d418654cb2d`. The raw file is kept outside the repository and is not uploaded as a CI artifact. Product use and redistribution of any source data require a separate licence review.
+The source is NOAA Office for Coastal Management's [Nationwide AIS 2024](https://www.fisheries.noaa.gov/inport/item/73064). Its InPort record states no access constraint and a use constraint of coastal and ocean planning. The daily CSV files are distributed through the [NOAA 2024 index](https://noaaocm.blob.core.windows.net/ais/csv2/csv2024/index.html). This experiment uses 1 January and 1 July 2024. The downloaded source SHA-256 values are `04e80b2f2896f51a7623e098eb48503b95786c9badf06550ce9e7d418654cb2d` and `44d67c37f2b35f8e4cb33e802c0285646710edf6bd3f0e31720d69ab10d44c3b` respectively. Raw files are kept outside the repository and are not uploaded as CI artifacts. Product use and redistribution of any source data require a separate licence review.
 
-The adapter selects records on 1 January 2024 within longitude −71.5 to −69.0 and latitude 41.5 to 43.5, then keeps AIS vessel type 30 (fishing). It converts NOAA's `base_date_time`, `sog` and `cog` fields to the engine's UTC timestamp, speed and course columns. Rows with invalid MMSI, coordinates, timestamp, speed or course are counted and excluded. AIS unavailable values `sog = 102.3` and `cog = 360` are excluded. Repeated MMSI–timestamp pairs are counted, with conflicting positions counted separately. The adapter counts source-order reversals and writes each vessel's records in timestamp order. It bounds the output at 100,000 rows and 64 MiB. The output contains no inferred fishing activity labels.
+The Gulf of Maine adapter run selects records on each named day within longitude −71.5 to −69.0 and latitude 41.5 to 43.5, then keeps AIS vessel type 30 (fishing). It converts NOAA's `base_date_time`, `sog` and `cog` fields to the engine's UTC timestamp, speed and course columns. Rows with invalid MMSI, coordinates, timestamp, speed or course are counted and excluded. AIS unavailable values `sog = 102.3` and `cog = 360` are excluded. Repeated MMSI–timestamp pairs are counted, with conflicting positions counted separately. The adapter counts source-order reversals and writes each vessel's records in timestamp order. It bounds the output at 100,000 rows and 64 MiB. The output contains no inferred fishing activity labels.
 
 The local conversion read 7,293,408 source rows. Of 76,213 rows inside the bounding box, 19,385 had vessel type 30. The adapter excluded 2,497 rows for unavailable or invalid speed or course and wrote 16,888 rows from 67 MMSIs. It counted 4,774 source-order reversals. The ordered CSV is 1,596,616 bytes with SHA-256 `9d84f142a6cf8a9b6145e3c6a646cd05e3771c96c601e80f5c2fb1b6f47f5bec`. These are ingestion counts for one winter day, not estimates of fishing fleet size or model performance.
+
+The 1 July conversion read 8,995,093 source rows. Of 262,424 rows inside the same bounding box, 38,463 had vessel type 30. It excluded 5,765 rows for unavailable or invalid speed or course and wrote 32,698 rows from 169 MMSIs. It counted 8,580 source-order reversals. The ordered CSV is 3,043,861 bytes with SHA-256 `222327dfd356467715a31be94afe733febad6e3b1520e1473743066881fe9c75`. The two days have different vessel sets and receiver coverage; their counts are descriptive of these extracts.
+
+A second region uses longitude −123.5 to −120.0 and latitude 36.0 to 39.0, covering part of central California. On 1 January it produced 5,112 valid rows from 14 MMSIs, with ordered-output SHA-256 `f8d1677415c4bdfe440152b3bba4b9ac3fea8dda9682ed81207d279df6174767`. On 1 July it produced 3,712 rows from 15 MMSIs, with SHA-256 `2cb2c95c951008f72245209dc5725b659efed4183f77eb424cf0b40dce58fa21`. The corresponding selected type-30 counts before invalid-speed/course exclusion were 8,825 and 5,817. This smaller sample provides a separate ingestion and score-sensitivity check; its vessel count limits any ranking interpretation.
 
 To repeat the conversion, download the named source file from NOAA, verify its SHA-256, install `zstd`, then run:
 
@@ -17,10 +21,53 @@ python scripts/adapt_noaa_ais.py /path/to/ais-2024-01-01.csv.zst \
   --source-url=https://noaaocm.blob.core.windows.net/ais/csv2/csv2024/ais-2024-01-01.csv.zst
 ```
 
-The manually triggered `NOAA AIS baseline` CI job downloads the same source, checks its hash, builds the C++ engine, analyses the normalised CSV twice and saves only the ingestion manifest and aggregate benchmark results. The benchmark compares summary, vessel, event and warning payloads across runs and records wall time and peak resident memory on the Linux runner. No per-vessel report or raw AIS file is retained as an artifact.
+The `NOAA AIS baseline` workflow runs when relevant analysis code changes and can also be started manually. It downloads both sources, checks their hashes, builds the C++ engine, analyses each of the four region-day extracts twice and saves only the ingestion manifests and aggregate benchmark results. The benchmark compares summary, vessel, event and warning payloads across runs and records wall time and peak resident memory on the Linux runner. No per-vessel report or raw AIS file is retained as an artifact.
 
 In [manual CI run 33](https://github.com/drmshoaib/OceanWatch/actions/runs/49079260452), OceanWatchAI 0.1.0 read all 16,888 normalised rows and analysed 67 vessels without input warnings. It produced 852 events: 20 AIS gaps, 465 high-turning clusters and 367 low-speed clusters. The risk bands were 61 Low and 6 Medium, with a highest score of 41.7130. These are outputs of the configured rules on this extract; no independent labels were available to assess their correctness.
 
 The two engine passes took 0.077 and 0.076 seconds on the CI runner. The child-process peak resident-memory upper bounds were 22,156 and 24,608 KiB. Both passes had payload SHA-256 `ca40dd3d8251feecff5d87b297426afd4d89716237c35ab2b19a065dfdb53d7b`. The preceding order-preserving trial gave the same aggregate event and risk-band counts but 4,774 `ais_non_monotonic_timestamp` warnings. The adapter now retains those reversals in its quality manifest and writes ordered tracks for the engine.
 
-Interpretation remains limited by one day of terrestrial receiver coverage, the selection of AIS type 30, missing or incorrect vessel identity attributes, and absent reference labels. NOAA's InPort record documents receiver and transmission effects on data presence. This run did not include protected-area boundaries. A useful detection assessment needs longer periods, multiple regions, coverage checks and independent review labels. The Phase 2 completion check remains open until those comparisons and protected-area geometry effects have been measured.
+In [NOAA workflow run 4](https://github.com/drmshoaib/OceanWatch/actions/runs/49119442426), the July baseline read all 32,698 normalised rows and analysed 169 vessels without input warnings. It produced 1,514 events: 76 AIS gaps, 812 high-turning clusters and 626 low-speed clusters. The risk bands were 150 Low, 18 Medium and 1 High; the highest score was 52.5528. Both passes had payload SHA-256 `40873ad66c18a382b63c8c44fab45f82a741f535bdf0558baca215ccc8cd6544`. They took 0.138 and 0.136 seconds; the recorded child-process peak resident-memory upper bound was 38,264 KiB. These are rule outputs for the selected extract, without independent activity labels.
+
+In [NOAA workflow run 6](https://github.com/drmshoaib/OceanWatch/actions/runs/49416359971), the central California January baseline analysed 5,112 rows from 14 vessels with no input warnings. It produced 172 events (98 high-turning and 74 low-speed clusters); all vessels were Low band. Both passes had payload SHA-256 `367479b0fe9e14e4f93ada48fcb920f9ac7301ff270f60f61311025343c186ce`. The July baseline analysed 3,712 rows from 15 vessels with no input warnings. It produced 216 events (8 AIS gaps, 145 high-turning clusters and 63 low-speed clusters), with 13 Low and 2 Medium vessels. Both passes had payload SHA-256 `8c7dfc31192b50839f0f022ccede5d2057618fc7d8622350cef8f7c5cbdcbeb6`. Each pass took 0.010–0.012 seconds on that CI runner; the child-process peak resident-memory upper bounds stayed below 20,000 KiB. These samples are too small for a stable estimate of risk-band prevalence.
+
+## Observation coverage sensitivity
+
+[NOAA workflow run 1](https://github.com/drmshoaib/OceanWatch/actions/runs/49118657098) and [run 4](https://github.com/drmshoaib/OceanWatch/actions/runs/49119442426) repeated the baselines and analysed three deterministic reductions of each day's extract. The `retain_75_percent` and `retain_50_percent` cases use a fixed SHA-256 selection rule for each MMSI and timestamp. The gap case removes observations in a two-hour window centred on each vessel's observed time span. Both endpoints of every track are retained, so the vessel set is unchanged within each day. The workflow ran every variant twice and matched the summary, vessel, event and warning payload hashes between passes. Its artifact contains the input hashes and aggregate results; it contains no AIS rows or vessel reports.
+
+| Input | Rows retained | Events | Vessels changing band | Baseline top 10 retained | Median absolute score change | Maximum absolute score change |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Baseline | 16,888 | 852 | 0 | 10 | 0 | 0 |
+| 75% retention | 12,685 | 702 | 0 | 9 | 0.370 | 9.053 |
+| 50% retention | 8,420 | 514 | 4 | 8 | 0.613 | 19.507 |
+| Two-hour gap | 14,218 | 733 | 5 | 7 | 7.108 | 43.614 |
+
+AIS-gap events rose from 20 in the baseline to 22, 24 and 58 respectively. Turning and low-speed cluster counts fell as observations were removed. Under the two-hour gap, the number of Medium-band vessels rose from 6 to 11. These are controlled missingness tests on one day's observed tracks. They show that the current ranking depends materially on AIS coverage for some vessels; they do not measure detection accuracy or represent the true distribution of transmission gaps.
+
+The same perturbations on 1 July gave:
+
+| Input | Rows retained | Events | Vessels changing band | Baseline top 10 retained | Median absolute score change | Maximum absolute score change |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Baseline | 32,698 | 1,514 | 0 | 10 | 0 | 0 |
+| 75% retention | 24,650 | 1,260 | 5 | 7 | 0.308 | 16.787 |
+| 50% retention | 16,468 | 943 | 12 | 7 | 0.827 | 20.019 |
+| Two-hour gap | 27,523 | 1,240 | 18 | 3 | 7.711 | 48.441 |
+
+July AIS-gap events rose from 76 to 85, 92 and 179 respectively. The two-hour gap changed more bands and more of the top ten than the same perturbation in January. This comparison measures sensitivity within each day's observed vessel set; the two days contain different vessels and have different receiver coverage.
+
+The [central California run](https://github.com/drmshoaib/OceanWatch/actions/runs/49416359971) repeated the same perturbations. All variant payloads matched on two passes.
+
+| Day and input | Rows retained | Events | Vessels changing band | Median absolute score change | Maximum absolute score change |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| January baseline | 5,112 | 172 | 0 | 0 | 0 |
+| January 75% retention | 3,832 | 154 | 0 | 0.528 | 3.938 |
+| January 50% retention | 2,594 | 120 | 0 | 1.447 | 9.507 |
+| January two-hour gap | 4,480 | 152 | 2 | 8.319 | 26.521 |
+| July baseline | 3,712 | 216 | 0 | 0 | 0 |
+| July 75% retention | 2,782 | 186 | 0 | 0.706 | 8.090 |
+| July 50% retention | 1,858 | 163 | 1 | 3.039 | 18.268 |
+| July two-hour gap | 3,260 | 204 | 2 | 8.380 | 10.536 |
+
+The two-hour gap created 13 AIS-gap events in the January California extract, whose baseline had none. July AIS-gap events rose from 8 to 20. The median absolute score change exceeded 8 points on both days. This confirms coverage sensitivity in the second region for the cases tested; the 14- and 15-vessel samples limit broader inference.
+
+Interpretation remains limited by two isolated days of terrestrial receiver coverage in two selected regions, the selection of AIS type 30, missing or incorrect vessel identity attributes, and absent reference labels. NOAA's InPort record documents receiver and transmission effects on data presence. These runs did not include protected-area boundaries. A useful detection assessment needs longer periods, wider vessel groups and independent review labels. The Phase 2 completion check remains open until those comparisons and protected-area geometry effects have been measured.
