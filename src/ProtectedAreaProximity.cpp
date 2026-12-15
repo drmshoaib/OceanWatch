@@ -4,6 +4,7 @@
 #include "oceanwatchai/NumericParsing.hpp"
 #include "oceanwatchai/PolygonGeometry.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -211,6 +212,50 @@ constexpr std::array<std::string_view, 4> kRequiredColumns{
            area.geometry_type == ProtectedAreaGeometryType::MultiPolygon;
 }
 
+[[nodiscard]] double segment_inside_circle_fraction(
+    const GeoCoordinate& first,
+    const GeoCoordinate& second,
+    const ProtectedArea& area)
+{
+    constexpr double pi = 3.14159265358979323846;
+    const auto radians = [](double degrees) { return degrees * pi / 180.0; };
+    const auto longitude_delta = std::remainder(second.longitude - first.longitude, 360.0);
+    const auto km_per_degree = kMeanEarthRadiusKm * pi / 180.0;
+    const auto longitude_scale = km_per_degree * std::cos(radians(area.centre_latitude));
+    const auto x = std::remainder(first.longitude - area.centre_longitude, 360.0) * longitude_scale;
+    const auto y = (first.latitude - area.centre_latitude) * km_per_degree;
+    const auto dx = longitude_delta * longitude_scale;
+    const auto dy = (second.latitude - first.latitude) * km_per_degree;
+    const auto a = dx * dx + dy * dy;
+    std::vector<double> cuts{0.0, 1.0};
+    if (a > 0.0) {
+        const auto b = 2.0 * (x * dx + y * dy);
+        const auto c = x * x + y * y - area.radius_km * area.radius_km;
+        const auto discriminant = b * b - 4.0 * a * c;
+        if (discriminant > 0.0) {
+            const auto root = std::sqrt(discriminant);
+            for (const auto t : {(-b - root) / (2.0 * a), (-b + root) / (2.0 * a)}) {
+                if (t > 0.0 && t < 1.0) {
+                    cuts.push_back(t);
+                }
+            }
+        }
+    }
+    std::sort(cuts.begin(), cuts.end());
+
+    double fraction = 0.0;
+    for (std::size_t index = 1; index < cuts.size(); ++index) {
+        const auto middle = (cuts[index - 1] + cuts[index]) / 2.0;
+        const auto latitude = first.latitude + middle * (second.latitude - first.latitude);
+        const auto longitude = first.longitude + middle * longitude_delta;
+        if (haversine_distance_km(latitude, longitude, area.centre_latitude, area.centre_longitude) <=
+            area.radius_km) {
+            fraction += cuts[index] - cuts[index - 1];
+        }
+    }
+    return fraction;
+}
+
 } // namespace
 
 double ProtectedAreaProximityResult::total_time_inside_hours() const noexcept
@@ -355,8 +400,6 @@ ProtectedAreaProximityResult ProtectedAreaProximityAnalyzer::analyze_track(
             }
         }
 
-        visit.entered = visit.points_inside > 0;
-
         for (std::size_t index = 1; index < points.size(); ++index) {
             const auto& previous = points[index - 1];
             const auto& current = points[index];
@@ -370,12 +413,19 @@ ProtectedAreaProximityResult ProtectedAreaProximityAnalyzer::analyze_track(
             const auto previous_near = !previous_inside && is_near(previous, area);
             const auto current_near = !current_inside && is_near(current, area);
 
-            visit.time_inside_hours += segment_overlap_hours(previous_inside, current_inside, segment_hours);
+            const auto inside_fraction = is_polygonal_area(area)
+                ? segment_inside_polygon_fraction(point_coordinate(previous), point_coordinate(current), area)
+                : segment_inside_circle_fraction(point_coordinate(previous), point_coordinate(current), area);
+            visit.time_inside_hours += inside_fraction * segment_hours;
             visit.time_near_hours += segment_overlap_hours(previous_near, current_near, segment_hours);
         }
 
-        if (visit.entered) {
+        visit.entered = visit.points_inside > 0 || visit.time_inside_hours > 0.0;
+        if (visit.points_inside > 0) {
             visit.explanations.push_back("AIS points entered protected area '" + area.name + "'.");
+        } else if (visit.entered) {
+            visit.explanations.push_back(
+                "Straight-line interpolation crosses protected area '" + area.name + "' between AIS points.");
         }
 
         if (visit.time_inside_hours >= loitering_time_threshold_hours_) {

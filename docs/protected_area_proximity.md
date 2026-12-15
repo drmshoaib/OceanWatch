@@ -37,15 +37,9 @@ The default near buffer is `5 km`.
 
 ## Time Inside And Near Areas
 
-Track-level time is estimated from consecutive AIS point pairs:
+Time inside an area uses a straight coordinate line and constant travel rate between consecutive AIS points. For polygons, the engine intersects that line with exterior and hole boundaries, then sums the intervals inside the area. For circles, it intersects the line with the circle in a local equirectangular projection. A segment can therefore cross an area even when both AIS points are outside. Such a crossing is marked as interpolated in the explanation.
 
-- both endpoints inside: count the full segment duration as inside
-- one endpoint inside: count half the segment duration as inside
-- neither endpoint inside: count zero inside time
-
-The same endpoint approximation is used for the near zone, excluding points that are already inside the protected area.
-
-This is not a geometric line-intersection calculation. It is a simple, explainable approximation suitable for MVP-scale AIS intelligence features.
+Near-zone time still uses the endpoint approximation: a segment counts in full when both endpoints are near, in half when one is near, and zero otherwise. Points inside an area are excluded from the near zone.
 
 ## Geometry Limitations
 
@@ -57,7 +51,8 @@ JSON protected-area visit summaries and Markdown protected-area summaries includ
 
 Other known limitations:
 
-- segment-polygon intersection is not implemented yet
+- Straight-line travel between observations is an assumption; actual routes may differ, especially across long AIS gaps.
+- Circle intersections use a local projection. Polygon intersections use latitude/longitude line segments.
 - antimeridian-crossing polygons are not handled yet
 - no legal or regulatory interpretation is provided
 - live AIS streaming is not implemented
@@ -66,7 +61,7 @@ Other known limitations:
 
 The analyzer emits explanations when:
 
-- any AIS point enters a protected area
+- an AIS point is inside an area or an interpolated segment crosses it
 - estimated time inside an area is at least the loitering threshold
 - estimated time near an area is at least the loitering threshold
 

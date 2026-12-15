@@ -10,6 +10,12 @@ namespace oceanwatchai {
 [[nodiscard]] bool point_in_polygon(const GeoCoordinate& point, const ProtectedAreaPolygon& polygon) noexcept;
 [[nodiscard]] bool point_in_protected_area_polygons(const GeoCoordinate& point, const ProtectedArea& area) noexcept;
 
+// Fraction of a straight coordinate segment inside polygon exteriors, excluding holes.
+[[nodiscard]] double segment_inside_polygon_fraction(
+    const GeoCoordinate& first,
+    const GeoCoordinate& second,
+    const ProtectedArea& area);
+
 [[nodiscard]] double distance_to_ring_km(const GeoCoordinate& point, const ProtectedAreaRing& ring) noexcept;
 [[nodiscard]] double distance_to_polygon_boundary_km(
     const GeoCoordinate& point,

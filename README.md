@@ -52,7 +52,7 @@ Current engine capabilities include AIS CSV ingestion, configurable feature extr
 
 Phase 2 polygon protected-area support is complete for the CLI engine. The existing `--protected-areas <path>` flag accepts CSV circular areas and GeoJSON Polygon/MultiPolygon areas. CSV remains supported for backward compatibility with Phase 1 workflows, while GeoJSON polygon input is recommended for realistic protected-area analysis.
 
-Polygon analysis uses lightweight internal geometry suitable for triage and dashboard integration. Legal-grade geospatial processing, regulatory interpretation, segment-polygon intersection timing, and protected-area polygon map layers are still deferred. Output GeoJSON currently emits vessel tracks and protected-area summary properties, not protected-area polygon layers.
+Polygon analysis uses lightweight internal geometry suitable for triage and dashboard integration. Time inside an area now uses straight-line segment intersections with polygon boundaries or a locally projected circle. Near-zone time still uses endpoint estimates. Legal-grade geospatial processing, regulatory interpretation and protected-area polygon map layers remain deferred. Output GeoJSON currently emits vessel tracks and protected-area summary properties, not protected-area polygon layers.
 
 ## Phase 3 Status
 
