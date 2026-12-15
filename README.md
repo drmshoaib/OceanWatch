@@ -534,7 +534,7 @@ docker-compose.yml Local MVP demo stack
 
 - AIS data can be missing, spoofed, delayed, or intentionally disabled.
 - Protected-area polygon distance checks use lightweight approximate geometry, not legal/survey-grade geodesics.
-- Protected-area timing uses endpoint approximation; segment-polygon intersection is not implemented yet.
+- Time inside protected areas assumes straight travel at a constant rate between AIS observations; near-zone time uses an endpoint approximation.
 - Antimeridian-crossing polygons are not handled yet.
 - Output GeoJSON does not emit protected-area polygon layers yet.
 - Event evidence is deterministic and rule-based, not ML anomaly detection.
