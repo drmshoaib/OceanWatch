@@ -8,6 +8,11 @@ on:
       - scripts/adapt_noaa_ais.py
       - scripts/benchmark_noaa_baseline.py
       - scripts/benchmark_ais_coverage.py
+      - scripts/combine_noaa_ais_days.py
+      - scripts/select_cdfw_mpa.py
+      - scripts/benchmark_protected_areas.py
+      - scripts/tests/test_phase2_protected_data.py
+      - data/benchmarks/california_mpa.geojson
       - configs/default_config.json
       - CMakeLists.txt
       - src/**
@@ -152,6 +157,44 @@ jobs:
             "$RUNNER_TEMP/noaa-california-july-coverage-runs" \
             "$RUNNER_TEMP/noaa-california-july-coverage-result.json"
 
+      - name: Download and verify the second January NOAA day
+        run: |
+          curl --fail --location --retry 3 --output "$RUNNER_TEMP/ais-2024-01-02.csv.zst" \
+            https://noaaocm.blob.core.windows.net/ais/csv2/csv2024/ais-2024-01-02.csv.zst
+          printf '%s  %s\n' \
+            43bf674d62fddb69251f891fa2e3d92bcc98b3e764298130a5827b3be62d382d \
+            "$RUNNER_TEMP/ais-2024-01-02.csv.zst" | sha256sum --check
+
+      - name: Convert the second central California day
+        run: |
+          python scripts/adapt_noaa_ais.py \
+            "$RUNNER_TEMP/ais-2024-01-02.csv.zst" \
+            "$RUNNER_TEMP/noaa-california-2024-01-02.csv" \
+            "$RUNNER_TEMP/noaa-california-2024-01-02.manifest.json" \
+            --bbox=-123.5,36.0,-120.0,39.0 --date=2024-01-02 --vessel-type=30 \
+            --source-url=https://noaaocm.blob.core.windows.net/ais/csv2/csv2024/ais-2024-01-02.csv.zst
+
+      - name: Join consecutive California observations
+        run: |
+          python scripts/combine_noaa_ais_days.py \
+            "$RUNNER_TEMP/noaa-california-2024-01-01-02.csv" \
+            "$RUNNER_TEMP/noaa-california-2024-01-01-02.manifest.json" \
+            "$RUNNER_TEMP/noaa-california-2024-01-01.csv" \
+            "$RUNNER_TEMP/noaa-california-2024-01-02.csv" \
+            --manifests "$RUNNER_TEMP/noaa-california-2024-01-01.manifest.json" \
+            "$RUNNER_TEMP/noaa-california-2024-01-02.manifest.json"
+
+      - name: Compare the pinned California MPA boundaries
+        run: |
+          python scripts/benchmark_protected_areas.py \
+            build/OceanWatchAI "$RUNNER_TEMP/noaa-california-2024-01-01-02.csv" \
+            "$RUNNER_TEMP/noaa-california-2024-01-01.csv" \
+            configs/default_config.json data/benchmarks/california_mpa.geojson \
+            "$RUNNER_TEMP/noaa-california-2024-01-01-02.manifest.json" \
+            "$RUNNER_TEMP/noaa-california-2024-01-01.manifest.json" \
+            "$RUNNER_TEMP/noaa-protected-runs" "$RUNNER_TEMP/noaa-protected-result.json" \
+            --areas-sha256 a5f7dd62c92f9056b8cd1248ecfae90c8c7927552e6092709901ce6f4d0e9123
+
       - name: Save aggregate evidence only
         uses: actions/upload-artifact@v4
         with:
@@ -169,4 +212,7 @@ jobs:
             ${{ runner.temp }}/noaa-california-2024-07-01.manifest.json
             ${{ runner.temp }}/noaa-california-july-baseline-result.json
             ${{ runner.temp }}/noaa-california-july-coverage-result.json
+            ${{ runner.temp }}/noaa-california-2024-01-02.manifest.json
+            ${{ runner.temp }}/noaa-california-2024-01-01-02.manifest.json
+            ${{ runner.temp }}/noaa-protected-result.json
           if-no-files-found: error
