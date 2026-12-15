@@ -30,9 +30,9 @@ Select a permitted historical AIS source, one region and a bounded time interval
 
 The bounded ingestion checks use NOAA's 1 January and 1 July 2024 AIS files, with Gulf of Maine and central California fishing-vessel filters. The [experiment record](docs/noaa_ais_baseline.md) gives the sources, filtering rules, hashes and row counts. A separate NOAA workflow runs when the relevant analysis code changes and can also be started manually. It checks repeatability without publishing raw AIS data.
 
-The coverage tests compare each baseline with deterministic 75% and 50% observation retention and a two-hour gap per vessel. The experiment record shows score changes across four region-day extracts. Longer periods, wider vessel groups and protected-area effects remain to be checked.
+The coverage tests compare each baseline with deterministic 75% and 50% observation retention and a two-hour gap per vessel. The experiment record shows score changes across four region-day extracts. A consecutive-day California extract now tests two CDFW protected-area boundaries against 10,273 AIS observations. Longer periods, wider vessel groups, independent labels and calibration of near-zone timing remain open.
 
-Freeze the deterministic scoring configuration for the experiment. Record throughput, peak memory, reproducibility and sensitivity to incomplete or irregular observations. Define vessel-type or peer-group baselines where the data supports them. Synthetic circle, polygon, hole and multipolygon crossing tests now check segment-based time inside an area. Protected-area effects on the real AIS baseline still need a bounded, documented boundary dataset.
+Freeze the deterministic scoring configuration for the experiment. Record throughput, peak memory, reproducibility and sensitivity to incomplete or irregular observations. Define vessel-type or peer-group baselines where the data supports them. Synthetic circle, polygon, hole and multipolygon crossing tests check segment-based time inside an area. The bounded CDFW boundary check now exercises real AIS visits. Its near-zone time and capped protected-area score need calibration against observation gaps and analysis duration.
 
 **Completion check.** A second run reproduces the baseline features and scores from the recorded inputs and config, with a data manifest, validation summary and benchmark results.
 
