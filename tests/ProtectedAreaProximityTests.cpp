@@ -220,16 +220,16 @@ TEST_CASE("Protected area analyzer estimates time inside and near protected area
     CHECK(visit.entered);
     CHECK(visit.points_inside == 2);
     CHECK(visit.points_near == 2);
-    CHECK(visit.time_inside_hours == Catch::Approx(1.5));
+    CHECK(visit.time_inside_hours == Catch::Approx(1.44966).margin(0.0001));
     CHECK(visit.time_near_hours == Catch::Approx(1.5));
-    CHECK(result.total_time_inside_hours() == Catch::Approx(1.5));
+    CHECK(result.total_time_inside_hours() == Catch::Approx(1.44966).margin(0.0001));
     CHECK(result.total_time_near_hours() == Catch::Approx(1.5));
     CHECK(contains_text(result.explanations, "entered protected area"));
     CHECK(contains_text(result.explanations, "loitered inside"));
     CHECK(contains_text(result.explanations, "loitered near"));
 }
 
-TEST_CASE("Protected area analyzer uses endpoint time approximation for polygon areas")
+TEST_CASE("Protected area analyzer interpolates polygon boundary crossings")
 {
     const std::vector<oceanwatchai::ProtectedArea> areas{polygon_area()};
     const auto track = make_track({
@@ -249,11 +249,99 @@ TEST_CASE("Protected area analyzer uses endpoint time approximation for polygon 
     CHECK(visit.entered);
     CHECK(visit.points_inside == 2);
     CHECK(visit.points_near == 2);
-    CHECK(visit.time_inside_hours == Catch::Approx(1.5));
+    CHECK(visit.time_inside_hours == Catch::Approx(1.8333333333));
     CHECK(visit.time_near_hours == Catch::Approx(1.5));
     CHECK(contains_text(result.explanations, "entered protected area"));
     CHECK(contains_text(result.explanations, "loitered inside"));
     CHECK(contains_text(result.explanations, "loitered near"));
+}
+
+TEST_CASE("Protected area analyzer finds polygon crossings without inside AIS points")
+{
+    const auto track = make_track({
+        make_point("2026-06-16T00:00:00Z", 0.5, -1.0),
+        make_point("2026-06-16T01:00:00Z", 0.5, 2.0),
+    });
+    const auto result = oceanwatchai::ProtectedAreaProximityAnalyzer{}.analyze_track(track, {polygon_area()});
+    REQUIRE(result.visits.size() == 1);
+    CHECK(result.visits.front().points_inside == 0);
+    CHECK(result.visits.front().entered);
+    CHECK(result.visits.front().time_inside_hours == Catch::Approx(1.0 / 3.0));
+    CHECK(contains_text(result.explanations, "Straight-line interpolation crosses"));
+}
+
+TEST_CASE("Protected area analyzer counts a segment along a polygon boundary")
+{
+    const auto track = make_track({
+        make_point("2026-06-16T00:00:00Z", 0.0, -1.0),
+        make_point("2026-06-16T01:00:00Z", 0.0, 2.0),
+    });
+    const auto result = oceanwatchai::ProtectedAreaProximityAnalyzer{}.analyze_track(track, {polygon_area()});
+    REQUIRE(result.visits.size() == 1);
+    CHECK(result.visits.front().time_inside_hours == Catch::Approx(1.0 / 3.0));
+}
+
+TEST_CASE("Protected area analyzer excludes polygon holes from interpolated time")
+{
+    const oceanwatchai::ProtectedArea area{
+        .name = "Reserve With Hole",
+        .geometry_type = oceanwatchai::ProtectedAreaGeometryType::Polygon,
+        .polygons = {
+            oceanwatchai::ProtectedAreaPolygon{
+                .exterior = square_ring(0.0, 0.0, 4.0, 4.0),
+                .holes = {square_ring(1.0, 1.0, 2.0, 2.0)},
+            },
+        },
+    };
+    const auto track = make_track({
+        make_point("2026-06-16T00:00:00Z", 1.5, 0.5),
+        make_point("2026-06-16T01:00:00Z", 1.5, 2.5),
+    });
+    const auto result = oceanwatchai::ProtectedAreaProximityAnalyzer{}.analyze_track(track, {area});
+    REQUIRE(result.visits.size() == 1);
+    CHECK(result.visits.front().points_inside == 2);
+    CHECK(result.visits.front().time_inside_hours == Catch::Approx(0.5));
+}
+
+TEST_CASE("Protected area analyzer combines distinct multipolygon crossings")
+{
+    const oceanwatchai::ProtectedArea area{
+        .name = "Two Reserves",
+        .geometry_type = oceanwatchai::ProtectedAreaGeometryType::MultiPolygon,
+        .polygons = {
+            oceanwatchai::ProtectedAreaPolygon{.exterior = square_ring(0.0, 0.0, 1.0, 1.0)},
+            oceanwatchai::ProtectedAreaPolygon{.exterior = square_ring(0.0, 2.0, 1.0, 3.0)},
+        },
+    };
+    const auto track = make_track({
+        make_point("2026-06-16T00:00:00Z", 0.5, -1.0),
+        make_point("2026-06-16T01:00:00Z", 0.5, 4.0),
+    });
+    const auto result = oceanwatchai::ProtectedAreaProximityAnalyzer{}.analyze_track(track, {area});
+    REQUIRE(result.visits.size() == 1);
+    CHECK(result.visits.front().points_inside == 0);
+    CHECK(result.visits.front().entered);
+    CHECK(result.visits.front().time_inside_hours == Catch::Approx(0.4));
+}
+
+TEST_CASE("Protected area analyzer finds circle crossings without inside AIS points")
+{
+    const oceanwatchai::ProtectedArea area{
+        .name = "Equator Reserve",
+        .centre_latitude = 0.0,
+        .centre_longitude = 0.0,
+        .radius_km = 2.0,
+    };
+    const auto track = make_track({
+        make_point("2026-06-16T00:00:00Z", 0.0, -0.04),
+        make_point("2026-06-16T01:00:00Z", 0.0, 0.04),
+    });
+    const auto result = oceanwatchai::ProtectedAreaProximityAnalyzer{}.analyze_track(track, {area});
+    REQUIRE(result.visits.size() == 1);
+    CHECK(result.visits.front().points_inside == 0);
+    CHECK(result.visits.front().entered);
+    CHECK(result.visits.front().time_inside_hours == Catch::Approx(0.44966).margin(0.0001));
+    CHECK(contains_text(result.explanations, "Straight-line interpolation crosses"));
 }
 
 TEST_CASE("Protected area analyzer reports no indicators when track remains far away")

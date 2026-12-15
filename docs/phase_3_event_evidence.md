@@ -92,7 +92,6 @@ The test avoids exact event-count and floating-point snapshots.
 
 - Event detection is deterministic and rule-based; there is no machine-learning anomaly detection in Phase 3.
 - Events are analyst-triage evidence, not legal conclusions or proof of illegal fishing.
-- Protected-area event evidence uses endpoint and point-cluster approximations, not full segment-polygon event geometry.
-- Segment-polygon intersection timing is not implemented yet.
+- Protected-area entry events use observed AIS points; near-boundary and low-speed events use point clusters. Visit summaries estimate time inside from straight segment intersections, so an interpolated crossing can appear in a visit without a matching entry event.
 - Live AIS streaming is not implemented.
 - CSV output does not include event-level rows.

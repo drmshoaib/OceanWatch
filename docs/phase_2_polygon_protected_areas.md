@@ -74,15 +74,11 @@ For Polygon and MultiPolygon areas:
 
 The default near buffer is configured by `protected_area.near_buffer_km` in `configs/default_config.json`.
 
-## Time Approximation
+## Time estimation
 
-Time inside and near protected areas uses the existing endpoint approximation:
+Time inside a polygon uses intersections between each straight AIS segment and polygon exterior and hole boundaries. The engine sums the intervals inside the area and assumes constant travel rate between observations. Circle intersections use a local equirectangular projection. A segment can cross an area when both observed endpoints lie outside it.
 
-- both segment endpoints inside: count the full segment duration
-- one endpoint inside: count half the segment duration
-- neither endpoint inside: count zero
-
-The same approach is used for near-zone time. Segment-polygon intersection is not implemented yet.
+Near-zone time retains the endpoint approximation: full segment duration when both endpoints are near, half when one is near, and zero when neither is near.
 
 ## Output Fields
 
@@ -107,8 +103,8 @@ Output GeoJSON still emits vessel-track LineString features and protected-area s
 ## Known Limitations
 
 - Boundary distance uses a lightweight local equirectangular approximation.
-- Time inside and near uses endpoint approximation.
-- Segment-polygon intersection is not implemented yet.
+- Time inside assumes straight travel and constant rate between AIS observations.
+- Near-zone time uses endpoint approximation.
 - Antimeridian handling is not implemented yet.
 - Protected-area polygon layers are not emitted in output GeoJSON yet.
 - The engine does not provide legal or regulatory interpretation.
@@ -117,7 +113,6 @@ Output GeoJSON still emits vessel-track LineString features and protected-area s
 ## Next Steps
 
 - Add optional protected-area polygon layer export for mapping workflows.
-- Improve time estimates with segment-polygon intersection.
 - Add antimeridian-aware geometry handling if global datasets require it.
 - Evaluate a production GIS dependency only if legal-grade geospatial accuracy becomes a requirement.
 - Add protected-area polygon layers to backend/API and dashboard map workflows.

@@ -32,7 +32,7 @@ The bounded ingestion checks use NOAA's 1 January and 1 July 2024 AIS files, wit
 
 The coverage tests compare each baseline with deterministic 75% and 50% observation retention and a two-hour gap per vessel. The experiment record shows score changes across four region-day extracts. Longer periods, wider vessel groups and protected-area effects remain to be checked.
 
-Freeze the deterministic scoring configuration for the experiment. Record throughput, peak memory, reproducibility and sensitivity to incomplete or irregular observations. Define vessel-type or peer-group baselines where the data supports them. Assess whether the existing endpoint approximation is sufficient for the chosen protected-area analysis. If it is material to the results, add segment-intersection tests before interpreting time inside an area.
+Freeze the deterministic scoring configuration for the experiment. Record throughput, peak memory, reproducibility and sensitivity to incomplete or irregular observations. Define vessel-type or peer-group baselines where the data supports them. Synthetic circle, polygon, hole and multipolygon crossing tests now check segment-based time inside an area. Protected-area effects on the real AIS baseline still need a bounded, documented boundary dataset.
 
 **Completion check.** A second run reproduces the baseline features and scores from the recorded inputs and config, with a data manifest, validation summary and benchmark results.
 

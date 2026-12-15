@@ -4,7 +4,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <limits>
+#include <vector>
 
 namespace oceanwatchai {
 namespace {
@@ -81,6 +83,55 @@ struct ProjectedCoordinate {
     return std::hypot(point.x_km - nearest.x_km, point.y_km - nearest.y_km);
 }
 
+[[nodiscard]] double cross_degrees(double first_x, double first_y, double second_x, double second_y) noexcept
+{
+    return first_x * second_y - first_y * second_x;
+}
+
+void add_segment_ring_intersections(
+    const GeoCoordinate& first,
+    const GeoCoordinate& second,
+    const ProtectedAreaRing& ring,
+    std::vector<double>& cuts)
+{
+    if (!is_valid_ring(ring)) {
+        return;
+    }
+    const auto dx = second.longitude - first.longitude;
+    const auto dy = second.latitude - first.latitude;
+    for (std::size_t index = 1; index < ring.coordinates.size(); ++index) {
+        const auto& edge_start = ring.coordinates[index - 1];
+        const auto& edge_end = ring.coordinates[index];
+        const auto edge_dx = edge_end.longitude - edge_start.longitude;
+        const auto edge_dy = edge_end.latitude - edge_start.latitude;
+        const auto denominator = cross_degrees(dx, dy, edge_dx, edge_dy);
+        if (std::abs(denominator) <= kBoundaryToleranceDegrees) {
+            const auto offset_x = edge_start.longitude - first.longitude;
+            const auto offset_y = edge_start.latitude - first.latitude;
+            if (std::abs(cross_degrees(offset_x, offset_y, dx, dy)) <= kBoundaryToleranceDegrees) {
+                const auto length_squared = dx * dx + dy * dy;
+                if (length_squared > 0.0) {
+                    for (const auto& endpoint : {edge_start, edge_end}) {
+                        const auto t = ((endpoint.longitude - first.longitude) * dx +
+                                        (endpoint.latitude - first.latitude) * dy) / length_squared;
+                        if (t > 0.0 && t < 1.0) {
+                            cuts.push_back(t);
+                        }
+                    }
+                }
+            }
+            continue;
+        }
+        const auto offset_x = edge_start.longitude - first.longitude;
+        const auto offset_y = edge_start.latitude - first.latitude;
+        const auto t = cross_degrees(offset_x, offset_y, edge_dx, edge_dy) / denominator;
+        const auto u = cross_degrees(offset_x, offset_y, dx, dy) / denominator;
+        if (t >= 0.0 && t <= 1.0 && u >= 0.0 && u <= 1.0) {
+            cuts.push_back(t);
+        }
+    }
+}
+
 } // namespace
 
 bool point_in_ring(const GeoCoordinate& point, const ProtectedAreaRing& ring) noexcept
@@ -146,6 +197,40 @@ bool point_in_protected_area_polygons(const GeoCoordinate& point, const Protecte
     }
 
     return false;
+}
+
+double segment_inside_polygon_fraction(
+    const GeoCoordinate& first,
+    const GeoCoordinate& second,
+    const ProtectedArea& area)
+{
+    if (!is_polygonal(area) || !is_valid_coordinate(first) || !is_valid_coordinate(second)) {
+        return 0.0;
+    }
+    std::vector<double> cuts{0.0, 1.0};
+    for (const auto& polygon : area.polygons) {
+        add_segment_ring_intersections(first, second, polygon.exterior, cuts);
+        for (const auto& hole : polygon.holes) {
+            add_segment_ring_intersections(first, second, hole, cuts);
+        }
+    }
+    std::sort(cuts.begin(), cuts.end());
+    cuts.erase(std::unique(cuts.begin(), cuts.end(), [](double a, double b) {
+        return std::abs(a - b) <= 1.0e-12;
+    }), cuts.end());
+
+    double fraction = 0.0;
+    for (std::size_t index = 1; index < cuts.size(); ++index) {
+        const auto middle = (cuts[index - 1] + cuts[index]) / 2.0;
+        const GeoCoordinate midpoint{
+            .latitude = first.latitude + middle * (second.latitude - first.latitude),
+            .longitude = first.longitude + middle * (second.longitude - first.longitude),
+        };
+        if (point_in_protected_area_polygons(midpoint, area)) {
+            fraction += cuts[index] - cuts[index - 1];
+        }
+    }
+    return fraction;
 }
 
 double distance_to_ring_km(const GeoCoordinate& point, const ProtectedAreaRing& ring) noexcept

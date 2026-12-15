@@ -40,7 +40,7 @@ struct ProtectedAreaProximityResult {
 std::vector<ProtectedArea> load_protected_areas_csv(std::istream& input);
 std::vector<ProtectedArea> load_protected_areas_csv(const std::filesystem::path& file_path);
 
-// Uses circular protected-area approximations for lightweight prototype analysis.
+// Estimates time inside circles and polygons along straight segments between AIS points.
 class ProtectedAreaProximityAnalyzer {
 public:
     explicit ProtectedAreaProximityAnalyzer(

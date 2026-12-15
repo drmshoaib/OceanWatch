@@ -77,7 +77,7 @@ Polygon containment uses ray casting. Boundary distance uses a lightweight local
 
 Current limitations:
 
-- endpoint approximation is used for time inside and near protected areas
-- segment-polygon intersection is not implemented yet
+- time inside areas assumes straight travel at a constant rate between AIS observations
+- near-zone time uses endpoint approximation
 - antimeridian handling is not implemented yet
 - protected-area polygon layers are not emitted in output GeoJSON yet
