@@ -78,7 +78,7 @@ The default near buffer is configured by `protected_area.near_buffer_km` in `con
 
 Time inside a polygon uses intersections between each straight AIS segment and polygon exterior and hole boundaries. The engine sums the intervals inside the area and assumes constant travel rate between observations. Circle intersections use a local equirectangular projection. A segment can cross an area when both observed endpoints lie outside it.
 
-Near-zone time retains the endpoint approximation: full segment duration when both endpoints are near, half when one is near, and zero when neither is near.
+Near-zone time retains the endpoint approximation: full segment duration when both endpoints are near, half when one is near, and zero when neither is near. Per-area visits remain separate; the vessel-level near total counts overlapping near zones once and excludes endpoints inside any area.
 
 ## Output Fields
 

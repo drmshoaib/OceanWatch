@@ -344,6 +344,52 @@ TEST_CASE("Protected area analyzer finds circle crossings without inside AIS poi
     CHECK(contains_text(result.explanations, "Straight-line interpolation crosses"));
 }
 
+TEST_CASE("Protected area totals count overlapping near zones once")
+{
+    const oceanwatchai::ProtectedArea area{
+        .name = "First Reserve",
+        .centre_latitude = 0.0,
+        .centre_longitude = 0.0,
+        .radius_km = 2.0,
+    };
+    auto second = area;
+    second.name = "Second Reserve";
+    const auto track = make_track({
+        make_point("2026-06-16T00:00:00Z", 0.0, 0.04),
+        make_point("2026-06-16T01:00:00Z", 0.0, 0.04),
+    });
+    const auto result = oceanwatchai::ProtectedAreaProximityAnalyzer{}.analyze_track(track, {area, second});
+    REQUIRE(result.visits.size() == 2);
+    CHECK(result.visits[0].time_near_hours == Catch::Approx(1.0));
+    CHECK(result.visits[1].time_near_hours == Catch::Approx(1.0));
+    CHECK(result.total_time_near_hours() == Catch::Approx(1.0));
+}
+
+TEST_CASE("Protected area totals exclude near time while inside another area")
+{
+    const oceanwatchai::ProtectedArea inside_area{
+        .name = "Inside Reserve",
+        .centre_latitude = 0.0,
+        .centre_longitude = 0.0,
+        .radius_km = 2.0,
+    };
+    const oceanwatchai::ProtectedArea nearby_area{
+        .name = "Nearby Reserve",
+        .centre_latitude = 0.0,
+        .centre_longitude = 0.04,
+        .radius_km = 2.0,
+    };
+    const auto track = make_track({
+        make_point("2026-06-16T00:00:00Z", 0.0, 0.0),
+        make_point("2026-06-16T01:00:00Z", 0.0, 0.0),
+    });
+    const auto result = oceanwatchai::ProtectedAreaProximityAnalyzer{}.analyze_track(
+        track, {inside_area, nearby_area});
+    REQUIRE(result.visits.size() == 2);
+    CHECK(result.visits[1].time_near_hours == Catch::Approx(1.0));
+    CHECK(result.total_time_near_hours() == Catch::Approx(0.0));
+}
+
 TEST_CASE("Protected area analyzer reports no indicators when track remains far away")
 {
     const std::vector<oceanwatchai::ProtectedArea> areas{
