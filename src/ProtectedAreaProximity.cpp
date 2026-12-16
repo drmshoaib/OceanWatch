@@ -267,6 +267,9 @@ double ProtectedAreaProximityResult::total_time_inside_hours() const noexcept
 
 double ProtectedAreaProximityResult::total_time_near_hours() const noexcept
 {
+    if (union_time_near_hours) {
+        return *union_time_near_hours;
+    }
     return std::accumulate(visits.begin(), visits.end(), 0.0, [](double total, const ProtectedAreaVisit& visit) {
         return total + visit.time_near_hours;
     });
@@ -385,6 +388,8 @@ ProtectedAreaProximityResult ProtectedAreaProximityAnalyzer::analyze_track(
 
     const auto& points = track.points();
     result.visits.reserve(areas.size());
+    std::vector<bool> inside_any_area(points.size(), false);
+    std::vector<bool> near_any_area(points.size(), false);
 
     for (const auto& area : areas) {
         ProtectedAreaVisit visit{
@@ -392,11 +397,14 @@ ProtectedAreaProximityResult ProtectedAreaProximityAnalyzer::analyze_track(
             .geometry_type = area.geometry_type,
         };
 
-        for (const auto& point : points) {
+        for (std::size_t index = 0; index < points.size(); ++index) {
+            const auto& point = points[index];
             if (is_inside(point, area)) {
                 ++visit.points_inside;
+                inside_any_area[index] = true;
             } else if (is_near(point, area)) {
                 ++visit.points_near;
+                near_any_area[index] = true;
             }
         }
 
@@ -446,6 +454,15 @@ ProtectedAreaProximityResult ProtectedAreaProximityAnalyzer::analyze_track(
 
         result.visits.push_back(std::move(visit));
     }
+
+    double union_time_near_hours = 0.0;
+    for (std::size_t index = 1; index < points.size(); ++index) {
+        const auto previous_near = !inside_any_area[index - 1] && near_any_area[index - 1];
+        const auto current_near = !inside_any_area[index] && near_any_area[index];
+        union_time_near_hours += segment_overlap_hours(
+            previous_near, current_near, time_difference_hours(points[index - 1], points[index]));
+    }
+    result.union_time_near_hours = union_time_near_hours;
 
     if (result.explanations.empty()) {
         result.explanations.push_back("No protected-area entry or loitering indicators were detected.");

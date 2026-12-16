@@ -138,7 +138,9 @@ def analyse(engine: Path, ais: Path, first_day_ais: Path, config: Path, areas: P
         "interpolated_only_visits": sum(visit["entered"] and visit["points_inside"] == 0 for visit in visits),
         "points_inside": sum(visit["points_inside"] for visit in visits),
         "time_inside_hours": round(sum(visit["time_inside_hours"] for visit in visits), 6),
-        "time_near_hours": round(sum(visit["time_near_hours"] for visit in visits), 6),
+        "area_visit_time_near_hours": round(sum(visit["time_near_hours"] for visit in visits), 6),
+        "unique_time_near_hours": round(sum(
+            vessel["protected_area_summary"]["total_time_near_hours"] for vessel in area_vessels.values()), 6),
         "event_types_without_areas": dict(sorted(Counter(event["event_type"] for event in baseline["events"]).items())),
         "event_types_with_areas": dict(sorted(Counter(event["event_type"] for event in with_areas["events"]).items())),
         "warning_codes_with_areas": dict(sorted(Counter(warning["code"] for warning in with_areas["warnings"]).items())),

@@ -39,7 +39,7 @@ The default near buffer is `5 km`.
 
 Time inside an area uses a straight coordinate line and constant travel rate between consecutive AIS points. For polygons, the engine intersects that line with exterior and hole boundaries, then sums the intervals inside the area. For circles, it intersects the line with the circle in a local equirectangular projection. A segment can therefore cross an area even when both AIS points are outside. Such a crossing is marked as interpolated in the explanation.
 
-Near-zone time still uses the endpoint approximation: a segment counts in full when both endpoints are near, in half when one is near, and zero otherwise. Points inside an area are excluded from the near zone.
+Near-zone time still uses the endpoint approximation: a segment counts in full when both endpoints are near, in half when one is near, and zero otherwise. Each visit records time near its own area. The vessel-level `total_time_near_hours` counts overlapping near zones once and excludes time when an endpoint is inside any protected area. The separate protected-area report score uses this vessel-level total.
 
 ## Geometry Limitations
 

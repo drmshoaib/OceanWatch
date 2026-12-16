@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <filesystem>
 #include <iosfwd>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -32,6 +33,7 @@ struct ProtectedAreaProximityResult {
     std::string vessel_id;
     std::vector<ProtectedAreaVisit> visits;
     std::vector<std::string> explanations;
+    std::optional<double> union_time_near_hours;
 
     [[nodiscard]] double total_time_inside_hours() const noexcept;
     [[nodiscard]] double total_time_near_hours() const noexcept;
