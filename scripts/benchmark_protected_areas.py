@@ -101,10 +101,17 @@ def analyse(engine: Path, ais: Path, first_day_ais: Path, config: Path, areas: P
     if not any(visit["entered"] for visit in visits):
         raise AssertionError("No selected protected area was visited in the extract")
     scores = []
+    uncapped_scores = []
+    inside_contributions = []
+    near_contributions = []
     for vessel in area_vessels.values():
         summary = vessel["protected_area_summary"]
-        scores.append(min(100.0, summary["total_time_inside_hours"] * configuration["inside_score_per_hour"]
-                          + summary["total_time_near_hours"] * configuration["near_score_per_hour"]))
+        inside = summary["total_time_inside_hours"] * configuration["inside_score_per_hour"]
+        near = summary["total_time_near_hours"] * configuration["near_score_per_hour"]
+        inside_contributions.append(inside)
+        near_contributions.append(near)
+        uncapped_scores.append(inside + near)
+        scores.append(min(100.0, inside + near))
     score_deltas = [abs(float(area_vessels[key]["risk_score"]) - float(baseline_vessels[key]["risk_score"]))
                     for key in baseline_vessels]
     return {
@@ -132,6 +139,10 @@ def analyse(engine: Path, ais: Path, first_day_ais: Path, config: Path, areas: P
         "protected_area_score_nonzero_vessels": sum(score > 0 for score in scores),
         "median_protected_area_score": round(statistics.median(scores), 6),
         "max_protected_area_score": round(max(scores), 6),
+        "protected_area_score_capped_vessels": sum(score >= 100.0 for score in uncapped_scores),
+        "max_uncapped_protected_area_score": round(max(uncapped_scores), 6),
+        "total_inside_score_contribution": round(sum(inside_contributions), 6),
+        "total_near_score_contribution": round(sum(near_contributions), 6),
         "vessels_with_entry": sum(any(visit["entered"] for visit in vessel["protected_area_summary"]["visits"])
                                   for vessel in area_vessels.values()),
         "entered_visits": sum(visit["entered"] for visit in visits),
