@@ -25,6 +25,12 @@ def payload_sha256(report: dict) -> str:
     return hashlib.sha256(json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
 
+def score_components(vessel: dict, configuration: dict) -> tuple[float, float]:
+    summary = vessel["protected_area_summary"]
+    return (summary["total_time_inside_hours"] * configuration["inside_score_per_hour"],
+            summary["total_time_near_hours"] * configuration["near_score_per_hour"])
+
+
 def analyse(engine: Path, ais: Path, first_day_ais: Path, config: Path, areas: Path,
             manifest_path: Path, first_day_manifest_path: Path, output_dir: Path,
             expected_areas_sha256: str) -> dict:
@@ -44,16 +50,16 @@ def analyse(engine: Path, ais: Path, first_day_ais: Path, config: Path, areas: P
 
     reports = {}
     payloads = {}
-    for scenario in ("first_day_without_areas", "without_areas", "with_areas"):
+    for scenario in ("first_day_without_areas", "first_day_with_areas", "without_areas", "with_areas"):
         scenario_dir = output_dir / scenario
         scenario_dir.mkdir()
         digests = []
         for attempt in (1, 2):
             output = scenario_dir / f"pass-{attempt}.json"
-            scenario_ais = first_day_ais if scenario == "first_day_without_areas" else ais
+            scenario_ais = first_day_ais if scenario.startswith("first_day_") else ais
             command = [str(engine), "--ais", str(scenario_ais), "--config", str(config),
                        "--run-id", f"protected-area-{scenario}", "--json-output", str(output)]
-            if scenario == "with_areas":
+            if scenario.endswith("with_areas"):
                 command.extend(("--protected-areas", str(areas)))
             completed = subprocess.run(command, capture_output=True, text=True, timeout=180)
             if completed.returncode:
@@ -69,6 +75,7 @@ def analyse(engine: Path, ais: Path, first_day_ais: Path, config: Path, areas: P
     baseline = reports["without_areas"]
     with_areas = reports["with_areas"]
     first_day = reports["first_day_without_areas"]
+    first_day_with_areas = reports["first_day_with_areas"]
     expected_area_count = len(json.loads(areas.read_text(encoding="utf-8"))["features"])
     if baseline["summary"]["protected_area_count"] != 0 or (
         with_areas["summary"]["protected_area_count"] != expected_area_count
@@ -77,6 +84,7 @@ def analyse(engine: Path, ais: Path, first_day_ais: Path, config: Path, areas: P
     baseline_vessels = {str(item["vessel_id"]): item for item in baseline["vessels"]}
     area_vessels = {str(item["vessel_id"]): item for item in with_areas["vessels"]}
     first_day_vessels = {str(item["vessel_id"]): item for item in first_day["vessels"]}
+    first_day_area_vessels = {str(item["vessel_id"]): item for item in first_day_with_areas["vessels"]}
     if baseline_vessels.keys() != area_vessels.keys():
         raise AssertionError("The protected-area comparison changed the vessel set")
     if baseline["summary"]["valid_rows"] != manifest["counts"]["output_rows"]:
@@ -85,6 +93,8 @@ def analyse(engine: Path, ais: Path, first_day_ais: Path, config: Path, areas: P
         raise AssertionError("The engine did not read all first-day AIS rows")
     if not first_day_vessels.keys() <= baseline_vessels.keys():
         raise AssertionError("Combined AIS lost a first-day vessel")
+    if first_day_area_vessels.keys() != first_day_vessels.keys():
+        raise AssertionError("First-day protected areas changed the vessel set")
 
     vessels_by_day: dict[str, set[str]] = defaultdict(set)
     with ais.open("r", encoding="utf-8", newline="") as source:
@@ -105,13 +115,19 @@ def analyse(engine: Path, ais: Path, first_day_ais: Path, config: Path, areas: P
     inside_contributions = []
     near_contributions = []
     for vessel in area_vessels.values():
-        summary = vessel["protected_area_summary"]
-        inside = summary["total_time_inside_hours"] * configuration["inside_score_per_hour"]
-        near = summary["total_time_near_hours"] * configuration["near_score_per_hour"]
+        inside, near = score_components(vessel, configuration)
         inside_contributions.append(inside)
         near_contributions.append(near)
         uncapped_scores.append(inside + near)
         scores.append(min(100.0, inside + near))
+    first_day_scores = {
+        key: min(100.0, sum(score_components(vessel, configuration)))
+        for key, vessel in first_day_area_vessels.items()
+    }
+    two_day_scores = {
+        key: min(100.0, sum(score_components(vessel, configuration)))
+        for key, vessel in area_vessels.items()
+    }
     score_deltas = [abs(float(area_vessels[key]["risk_score"]) - float(baseline_vessels[key]["risk_score"]))
                     for key in baseline_vessels]
     return {
@@ -140,6 +156,12 @@ def analyse(engine: Path, ais: Path, first_day_ais: Path, config: Path, areas: P
         "median_protected_area_score": round(statistics.median(scores), 6),
         "max_protected_area_score": round(max(scores), 6),
         "protected_area_score_capped_vessels": sum(score >= 100.0 for score in uncapped_scores),
+        "first_day_protected_area_score_capped_vessels": sum(
+            score >= 100.0 for score in first_day_scores.values()),
+        "first_day_to_two_day_protected_area_score_changes": sum(
+            abs(two_day_scores[key] - score) > 1e-9 for key, score in first_day_scores.items()),
+        "first_day_to_two_day_max_absolute_protected_area_score_change": round(max(
+            abs(two_day_scores[key] - score) for key, score in first_day_scores.items()), 6),
         "max_uncapped_protected_area_score": round(max(uncapped_scores), 6),
         "total_inside_score_contribution": round(sum(inside_contributions), 6),
         "total_near_score_contribution": round(sum(near_contributions), 6),
