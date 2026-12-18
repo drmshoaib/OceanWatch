@@ -174,23 +174,42 @@ jobs:
             --bbox=-123.5,36.0,-120.0,39.0 --date=2024-01-02 --vessel-type=30 \
             --source-url=https://noaaocm.blob.core.windows.net/ais/csv2/csv2024/ais-2024-01-02.csv.zst
 
+      - name: Download and verify the third January NOAA day
+        run: |
+          curl --fail --location --retry 3 --output "$RUNNER_TEMP/ais-2024-01-03.csv.zst" \
+            https://noaaocm.blob.core.windows.net/ais/csv2/csv2024/ais-2024-01-03.csv.zst
+          printf '%s  %s\n' \
+            875bc3159ef4f4b5d62e65de8f319ef72dcb47384d8e04b95145a17cd3ad742a \
+            "$RUNNER_TEMP/ais-2024-01-03.csv.zst" | sha256sum --check
+
+      - name: Convert the third central California day
+        run: |
+          python scripts/adapt_noaa_ais.py \
+            "$RUNNER_TEMP/ais-2024-01-03.csv.zst" \
+            "$RUNNER_TEMP/noaa-california-2024-01-03.csv" \
+            "$RUNNER_TEMP/noaa-california-2024-01-03.manifest.json" \
+            --bbox=-123.5,36.0,-120.0,39.0 --date=2024-01-03 --vessel-type=30 \
+            --source-url=https://noaaocm.blob.core.windows.net/ais/csv2/csv2024/ais-2024-01-03.csv.zst
+
       - name: Join consecutive California observations
         run: |
           python scripts/combine_noaa_ais_days.py \
-            "$RUNNER_TEMP/noaa-california-2024-01-01-02.csv" \
-            "$RUNNER_TEMP/noaa-california-2024-01-01-02.manifest.json" \
+            "$RUNNER_TEMP/noaa-california-2024-01-01-03.csv" \
+            "$RUNNER_TEMP/noaa-california-2024-01-01-03.manifest.json" \
             "$RUNNER_TEMP/noaa-california-2024-01-01.csv" \
             "$RUNNER_TEMP/noaa-california-2024-01-02.csv" \
+            "$RUNNER_TEMP/noaa-california-2024-01-03.csv" \
             --manifests "$RUNNER_TEMP/noaa-california-2024-01-01.manifest.json" \
-            "$RUNNER_TEMP/noaa-california-2024-01-02.manifest.json"
+            "$RUNNER_TEMP/noaa-california-2024-01-02.manifest.json" \
+            "$RUNNER_TEMP/noaa-california-2024-01-03.manifest.json"
 
       - name: Compare the pinned California MPA boundaries
         run: |
           python scripts/benchmark_protected_areas.py \
-            build/OceanWatchAI "$RUNNER_TEMP/noaa-california-2024-01-01-02.csv" \
+            build/OceanWatchAI "$RUNNER_TEMP/noaa-california-2024-01-01-03.csv" \
             "$RUNNER_TEMP/noaa-california-2024-01-01.csv" \
             configs/default_config.json data/benchmarks/california_mpa.geojson \
-            "$RUNNER_TEMP/noaa-california-2024-01-01-02.manifest.json" \
+            "$RUNNER_TEMP/noaa-california-2024-01-01-03.manifest.json" \
             "$RUNNER_TEMP/noaa-california-2024-01-01.manifest.json" \
             "$RUNNER_TEMP/noaa-protected-runs" "$RUNNER_TEMP/noaa-protected-result.json" \
             --areas-sha256 a5f7dd62c92f9056b8cd1248ecfae90c8c7927552e6092709901ce6f4d0e9123
@@ -213,6 +232,7 @@ jobs:
             ${{ runner.temp }}/noaa-california-july-baseline-result.json
             ${{ runner.temp }}/noaa-california-july-coverage-result.json
             ${{ runner.temp }}/noaa-california-2024-01-02.manifest.json
-            ${{ runner.temp }}/noaa-california-2024-01-01-02.manifest.json
+            ${{ runner.temp }}/noaa-california-2024-01-03.manifest.json
+            ${{ runner.temp }}/noaa-california-2024-01-01-03.manifest.json
             ${{ runner.temp }}/noaa-protected-result.json
           if-no-files-found: error
