@@ -137,18 +137,18 @@ def analyse(engine: Path, ais: Path, first_day_ais: Path, config: Path, areas: P
         "dates": manifest["dates"],
         "first_day_input_rows": first_day_manifest["counts"]["output_rows"],
         "first_day_vessels": len(first_day_vessels),
-        "vessels_observed_on_both_days": len(common_day_vessels),
+        "vessels_observed_on_all_days": len(common_day_vessels),
         "input_rows": manifest["counts"]["output_rows"],
         "vessels": len(area_vessels),
         "protected_areas": expected_area_count,
         "reproducible_payloads": True,
         "payload_sha256": payloads,
-        "first_day_to_two_day_band_changes": sum(
+        "first_day_to_full_window_band_changes": sum(
             baseline_vessels[key]["risk_band"] != first_day_vessels[key]["risk_band"]
             for key in first_day_vessels
         ),
-        "first_day_to_two_day_median_absolute_score_change": round(statistics.median(duration_deltas), 6),
-        "first_day_to_two_day_max_absolute_score_change": round(max(duration_deltas), 6),
+        "first_day_to_full_window_median_absolute_score_change": round(statistics.median(duration_deltas), 6),
+        "first_day_to_full_window_max_absolute_score_change": round(max(duration_deltas), 6),
         "risk_band_changes": sum(area_vessels[key]["risk_band"] != baseline_vessels[key]["risk_band"]
                                  for key in baseline_vessels),
         "max_absolute_risk_score_change": round(max(score_deltas), 6),
@@ -158,9 +158,9 @@ def analyse(engine: Path, ais: Path, first_day_ais: Path, config: Path, areas: P
         "protected_area_score_capped_vessels": sum(score >= 100.0 for score in uncapped_scores),
         "first_day_protected_area_score_capped_vessels": sum(
             score >= 100.0 for score in first_day_scores.values()),
-        "first_day_to_two_day_protected_area_score_changes": sum(
+        "first_day_to_full_window_protected_area_score_changes": sum(
             abs(two_day_scores[key] - score) > 1e-9 for key, score in first_day_scores.items()),
-        "first_day_to_two_day_max_absolute_protected_area_score_change": round(max(
+        "first_day_to_full_window_max_absolute_protected_area_score_change": round(max(
             abs(two_day_scores[key] - score) for key, score in first_day_scores.items()), 6),
         "max_uncapped_protected_area_score": round(max(uncapped_scores), 6),
         "total_inside_score_contribution": round(sum(inside_contributions), 6),
