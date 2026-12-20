@@ -97,9 +97,11 @@ def analyse(engine: Path, ais: Path, first_day_ais: Path, config: Path, areas: P
         raise AssertionError("First-day protected areas changed the vessel set")
 
     vessels_by_day: dict[str, set[str]] = defaultdict(set)
+    types_by_vessel: dict[str, set[str]] = defaultdict(set)
     with ais.open("r", encoding="utf-8", newline="") as source:
         for row in csv.DictReader(source):
             vessels_by_day[row["timestamp"][:10]].add(row["vessel_id"])
+            types_by_vessel[row["vessel_id"]].add(row["vessel_type"])
     if set(vessels_by_day) != set(manifest["dates"]):
         raise AssertionError("Combined AIS dates do not match its manifest")
     common_day_vessels = set.intersection(*(vessels_by_day[day] for day in manifest["dates"]))
@@ -124,10 +126,19 @@ def analyse(engine: Path, ais: Path, first_day_ais: Path, config: Path, areas: P
         key: min(100.0, sum(score_components(vessel, configuration)))
         for key, vessel in first_day_area_vessels.items()
     }
-    two_day_scores = {
+    full_window_scores = {
         key: min(100.0, sum(score_components(vessel, configuration)))
         for key, vessel in area_vessels.items()
     }
+    scores_by_type: dict[str, dict[str, int]] = defaultdict(
+        lambda: {"vessels": 0, "nonzero_scores": 0, "capped_scores": 0})
+    for key, vessel in area_vessels.items():
+        vessel_types = types_by_vessel[key]
+        group = next(iter(vessel_types)) if len(vessel_types) == 1 else "mixed"
+        inside, near = score_components(vessel, configuration)
+        scores_by_type[group]["vessels"] += 1
+        scores_by_type[group]["nonzero_scores"] += inside + near > 0
+        scores_by_type[group]["capped_scores"] += inside + near >= 100.0
     score_deltas = [abs(float(area_vessels[key]["risk_score"]) - float(baseline_vessels[key]["risk_score"]))
                     for key in baseline_vessels]
     return {
@@ -156,12 +167,13 @@ def analyse(engine: Path, ais: Path, first_day_ais: Path, config: Path, areas: P
         "median_protected_area_score": round(statistics.median(scores), 6),
         "max_protected_area_score": round(max(scores), 6),
         "protected_area_score_capped_vessels": sum(score >= 100.0 for score in uncapped_scores),
+        "protected_area_scores_by_vessel_type": dict(sorted(scores_by_type.items())),
         "first_day_protected_area_score_capped_vessels": sum(
             score >= 100.0 for score in first_day_scores.values()),
         "first_day_to_full_window_protected_area_score_changes": sum(
-            abs(two_day_scores[key] - score) > 1e-9 for key, score in first_day_scores.items()),
+            abs(full_window_scores[key] - score) > 1e-9 for key, score in first_day_scores.items()),
         "first_day_to_full_window_max_absolute_protected_area_score_change": round(max(
-            abs(two_day_scores[key] - score) for key, score in first_day_scores.items()), 6),
+            abs(full_window_scores[key] - score) for key, score in first_day_scores.items()), 6),
         "max_uncapped_protected_area_score": round(max(uncapped_scores), 6),
         "total_inside_score_contribution": round(sum(inside_contributions), 6),
         "total_near_score_contribution": round(sum(near_contributions), 6),

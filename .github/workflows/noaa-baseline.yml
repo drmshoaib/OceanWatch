@@ -214,6 +214,40 @@ jobs:
             "$RUNNER_TEMP/noaa-protected-runs" "$RUNNER_TEMP/noaa-protected-result.json" \
             --areas-sha256 a5f7dd62c92f9056b8cd1248ecfae90c8c7927552e6092709901ce6f4d0e9123
 
+      - name: Convert the wider California vessel group
+        run: |
+          for day in 01 02 03; do
+            python scripts/adapt_noaa_ais.py \
+              "$RUNNER_TEMP/ais-2024-01-$day.csv.zst" \
+              "$RUNNER_TEMP/noaa-california-mixed-2024-01-$day.csv" \
+              "$RUNNER_TEMP/noaa-california-mixed-2024-01-$day.manifest.json" \
+              --bbox=-123.5,36.0,-120.0,39.0 --date="2024-01-$day" --vessel-type=30,37 \
+              --source-url="https://noaaocm.blob.core.windows.net/ais/csv2/csv2024/ais-2024-01-$day.csv.zst"
+          done
+
+      - name: Join wider California observations
+        run: |
+          python scripts/combine_noaa_ais_days.py \
+            "$RUNNER_TEMP/noaa-california-mixed-2024-01-01-03.csv" \
+            "$RUNNER_TEMP/noaa-california-mixed-2024-01-01-03.manifest.json" \
+            "$RUNNER_TEMP/noaa-california-mixed-2024-01-01.csv" \
+            "$RUNNER_TEMP/noaa-california-mixed-2024-01-02.csv" \
+            "$RUNNER_TEMP/noaa-california-mixed-2024-01-03.csv" \
+            --manifests "$RUNNER_TEMP/noaa-california-mixed-2024-01-01.manifest.json" \
+            "$RUNNER_TEMP/noaa-california-mixed-2024-01-02.manifest.json" \
+            "$RUNNER_TEMP/noaa-california-mixed-2024-01-03.manifest.json"
+
+      - name: Compare protected-area scores for the wider group
+        run: |
+          python scripts/benchmark_protected_areas.py \
+            build/OceanWatchAI "$RUNNER_TEMP/noaa-california-mixed-2024-01-01-03.csv" \
+            "$RUNNER_TEMP/noaa-california-mixed-2024-01-01.csv" \
+            configs/default_config.json data/benchmarks/california_mpa.geojson \
+            "$RUNNER_TEMP/noaa-california-mixed-2024-01-01-03.manifest.json" \
+            "$RUNNER_TEMP/noaa-california-mixed-2024-01-01.manifest.json" \
+            "$RUNNER_TEMP/noaa-protected-mixed-runs" "$RUNNER_TEMP/noaa-protected-mixed-result.json" \
+            --areas-sha256 a5f7dd62c92f9056b8cd1248ecfae90c8c7927552e6092709901ce6f4d0e9123
+
       - name: Save aggregate evidence only
         uses: actions/upload-artifact@v4
         with:
@@ -235,4 +269,9 @@ jobs:
             ${{ runner.temp }}/noaa-california-2024-01-03.manifest.json
             ${{ runner.temp }}/noaa-california-2024-01-01-03.manifest.json
             ${{ runner.temp }}/noaa-protected-result.json
+            ${{ runner.temp }}/noaa-california-mixed-2024-01-01.manifest.json
+            ${{ runner.temp }}/noaa-california-mixed-2024-01-02.manifest.json
+            ${{ runner.temp }}/noaa-california-mixed-2024-01-03.manifest.json
+            ${{ runner.temp }}/noaa-california-mixed-2024-01-01-03.manifest.json
+            ${{ runner.temp }}/noaa-protected-mixed-result.json
           if-no-files-found: error
