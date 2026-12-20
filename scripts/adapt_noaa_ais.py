@@ -91,6 +91,10 @@ def convert(
 ) -> dict[str, object]:
     if max_rows <= 0 or max_bytes <= 0:
         raise ValueError("max_rows and max_bytes must be positive")
+    vessel_types = {code.strip() for code in vessel_type.split(",")}
+    if not vessel_types or any(not code.isascii() or not code.isdigit() or len(code) != 2
+                               for code in vessel_types):
+        raise ValueError("vessel_type must contain comma-separated two-digit AIS codes")
     if output_path.exists() or manifest_path.exists():
         raise FileExistsError("Output and manifest paths must be new")
     counts: Counter[str] = Counter()
@@ -123,7 +127,8 @@ def convert(
                     counts["outside_bbox"] += 1
                     continue
                 counts["bbox_rows"] += 1
-                if clean_text(row["vessel_type"]) != vessel_type:
+                observed_type = clean_text(row["vessel_type"])
+                if observed_type not in vessel_types:
                     counts["other_vessel_type"] += 1
                     continue
                 counts["selected_type_rows"] += 1
@@ -188,7 +193,7 @@ def convert(
                     "mmsi": mmsi,
                     "imo": clean_text(row["imo"]),
                     "vessel_name": clean_text(row["vessel_name"]),
-                    "vessel_type": vessel_type,
+                    "vessel_type": observed_type,
                     "heading_deg": heading,
                     "navigational_status": clean_text(row["status"]),
                 })
@@ -234,7 +239,7 @@ def main() -> None:
     parser.add_argument("manifest", type=Path, help="New quality and provenance JSON")
     parser.add_argument("--bbox", required=True, type=parse_bbox, help="west,south,east,north")
     parser.add_argument("--date", required=True, type=date.fromisoformat)
-    parser.add_argument("--vessel-type", default="30", help="AIS vessel type code (30 is fishing)")
+    parser.add_argument("--vessel-type", default="30", help="comma-separated AIS vessel type codes (30 is fishing)")
     parser.add_argument("--max-rows", type=int, default=DEFAULT_MAX_ROWS)
     parser.add_argument("--max-bytes", type=int, default=DEFAULT_MAX_BYTES)
     parser.add_argument("--source-url")

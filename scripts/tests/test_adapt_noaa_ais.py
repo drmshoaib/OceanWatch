@@ -112,3 +112,20 @@ def test_adapter_orders_each_vessel_track_and_counts_source_reversals(tmp_path: 
         "2024-01-01T12:00:00Z", "2024-01-01T12:01:00Z",
     ]
     assert manifest["counts"]["non_monotonic_source_order"] == 1
+
+
+def test_adapter_selects_multiple_types_and_preserves_each_code(tmp_path: Path):
+    source = tmp_path / "source.csv"
+    source.write_text(
+        HEADER + row() + row(mmsi="987654321", vessel_type="37")
+        + row(mmsi="111111111", vessel_type="70"), encoding="utf-8",
+    )
+    output = tmp_path / "output.csv"
+    manifest = convert(source, output, tmp_path / "manifest.json",
+                       bbox=(-71.5, 41.5, -69.0, 43.5), expected_date=date(2024, 1, 1),
+                       vessel_type="30,37")
+    with output.open(newline="", encoding="utf-8") as converted:
+        rows = list(csv.DictReader(converted))
+    assert {record["vessel_type"] for record in rows} == {"30", "37"}
+    assert manifest["counts"]["output_rows"] == 2
+    assert manifest["vessel_type"] == "30,37"
